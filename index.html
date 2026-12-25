@@ -6,14 +6,394 @@
 <meta name="theme-color" content="#17102e">
 <title>星语星愿｜今日星座运势</title>
 <style>
-:root{color-scheme:dark;--bg:#100b20;--panel:#211735;--gold:#f4cf83;--muted:#b9aecb;--pink:#e7a8d5}*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;background:radial-gradient(ellipse at 50% 0,#382451 0,#17102e 48%,#0d0919 100%);padding:28px 16px 48px}.wrap{max-width:760px;margin:auto}.hero{text-align:center;padding:20px 12px 26px}.eyebrow{color:var(--gold);letter-spacing:.22em;font-size:12px}.hero h1{font-size:clamp(32px,7vw,48px);margin:12px 0 8px;letter-spacing:.08em}.hero p{color:var(--muted);margin:0}.panel{background:linear-gradient(145deg,rgba(48,34,69,.94),rgba(28,20,45,.96));border:1px solid rgba(244,207,131,.2);border-radius:22px;padding:22px;box-shadow:0 18px 50px #0005}.choose{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.choose label{color:var(--gold);font-weight:650}select{flex:1;min-width:180px;background:#171027;color:white;border:1px solid #77618d;border-radius:12px;padding:13px;font-size:16px}.date{text-align:right;color:var(--muted);font-size:13px;margin-top:12px}.result{margin-top:18px}.top{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.sign{font-size:25px;font-weight:750}.sub{color:var(--muted);font-size:13px;margin-top:5px}.score{text-align:center;border:1px solid rgba(244,207,131,.35);border-radius:18px;padding:12px 20px;min-width:112px}.score strong{display:block;font-size:34px;color:var(--gold)}.score span{font-size:12px;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:20px}.tile{background:#ffffff0a;border:1px solid #ffffff12;border-radius:15px;padding:15px}.tile h3{margin:0 0 8px;color:var(--gold);font-size:14px}.tile p{margin:0;color:#eee6f5;line-height:1.65;font-size:14px}.lucky{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.lucky .tile{text-align:center}.lucky strong{display:block;font-size:17px;margin-top:5px}.advice{margin-top:12px;background:linear-gradient(110deg,#51345166,#5b456233);border-radius:15px;padding:17px;line-height:1.7;color:#f6eafa}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}button{border:0;border-radius:12px;padding:12px 17px;font-size:14px;font-weight:700;cursor:pointer}.primary{background:var(--gold);color:#25172d}.secondary{background:#ffffff12;color:white;border:1px solid #ffffff2b}.note{text-align:center;color:#9e93b0;font-size:12px;line-height:1.6;margin:18px 8px 0}.toast{min-height:20px;color:var(--gold);font-size:13px;margin-top:10px;text-align:center}@media(max-width:520px){body{padding:14px 12px 34px}.panel{padding:17px}.grid{grid-template-columns:1fr}.lucky{gap:7px}.lucky .tile{padding:12px 5px}.lucky strong{font-size:15px}}
+:root{color-scheme:dark;--bg:#100b20;--panel:#211735;--gold:#f4cf83;--muted:#b9aecb;--pink:#e7a8d5}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;background:radial-gradient(ellipse at 50% 0,#382451 0,#17102e 48%,#0d0919 100%);padding:28px 16px 48px;position:relative;overflow-x:hidden}
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.wrap{max-width:760px;margin:auto;position:relative;z-index:1}
+.hero{text-align:center;padding:20px 12px 26px}
+.eyebrow{color:var(--gold);letter-spacing:.22em;font-size:12px}
+.hero h1{font-size:clamp(32px,7vw,48px);margin:12px 0 8px;letter-spacing:.08em}
+.hero p{color:var(--muted);margin:0}
+.panel{background:linear-gradient(145deg,rgba(48,34,69,.94),rgba(28,20,45,.96));border:1px solid rgba(244,207,131,.2);border-radius:22px;padding:22px;box-shadow:0 18px 50px #0005;margin-bottom:18px}
+.choose{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.choose label,.birthday label{color:var(--gold);font-weight:650}
+select,input[type=number]{background:#171027;color:white;border:1px solid #77618d;border-radius:12px;padding:13px;font-size:16px}
+select{flex:1;min-width:180px}
+.birthday{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.birthday input{width:84px;text-align:center}
+.birthday .hint{color:var(--muted);font-size:13px}
+.date{text-align:right;color:var(--muted);font-size:13px;margin-top:12px}
+.tabs{display:flex;gap:8px;margin-top:18px;background:#ffffff0a;border:1px solid #ffffff14;border-radius:14px;padding:5px}
+.tabs button{flex:1;background:transparent;color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--gold);color:#25172d}
+.result{margin-top:18px}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
+.sign{font-size:25px;font-weight:750}
+.sub{color:var(--muted);font-size:13px;margin-top:5px}
+.score{text-align:center;border:1px solid rgba(244,207,131,.35);border-radius:18px;padding:12px 20px;min-width:112px}
+.score strong{display:block;font-size:34px;color:var(--gold)}
+.score span{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:20px}
+.tile{background:#ffffff0a;border:1px solid #ffffff12;border-radius:15px;padding:15px}
+.tile h3{margin:0 0 8px;color:var(--gold);font-size:14px}
+.tile p{margin:0;color:#eee6f5;line-height:1.65;font-size:14px}
+.lucky{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.lucky .tile{text-align:center}
+.lucky strong{display:block;font-size:17px;margin-top:5px}
+.advice{margin-top:12px;background:linear-gradient(110deg,#51345166,#5b456233);border-radius:15px;padding:17px;line-height:1.7;color:#f6eafa}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+button{border:0;border-radius:12px;padding:12px 17px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:var(--gold);color:#25172d}
+.secondary{background:#ffffff12;color:white;border:1px solid #ffffff2b}
+.note{text-align:center;color:#9e93b0;font-size:12px;line-height:1.6;margin:18px 8px 0}
+.toast{min-height:20px;color:var(--gold);font-size:13px;margin-top:10px;text-align:center}
+.tarot-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.tarot-head h2{margin:0;font-size:20px;color:var(--gold);letter-spacing:.06em}
+.tarot-head p{margin:6px 0 0;color:var(--muted);font-size:13px}
+.tarot-stage{display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.card-scene{width:168px;height:262px;perspective:900px;flex:0 0 auto;margin:auto}
+.card-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.2,.7,.3,1)}
+.card-inner.flipped{transform:rotateY(180deg)}
+.card-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;border:1px solid rgba(244,207,131,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;box-shadow:0 14px 34px #0007}
+.card-back{background:radial-gradient(circle at 50% 38%,#4b3570,#211735 72%)}
+.card-back .moon{font-size:52px;color:var(--gold);line-height:1}
+.card-back .stars-row{color:var(--pink);letter-spacing:.4em;font-size:13px}
+.card-front{background:linear-gradient(160deg,#3a2a58,#1d1433);transform:rotateY(180deg)}
+.card-front .symbol{font-size:58px;color:var(--gold);line-height:1;transition:transform .4s}
+.card-front.reversed .symbol{transform:rotate(180deg)}
+.card-front .card-name{font-size:21px;font-weight:750;letter-spacing:.12em}
+.card-front .card-pos{font-size:13px;color:var(--pink);border:1px solid rgba(231,168,213,.5);border-radius:999px;padding:3px 12px}
+.tarot-reading{flex:1;min-width:220px;line-height:1.75;color:#eee6f5}
+.tarot-reading .placeholder{color:var(--muted)}
+.tarot-reading strong{color:var(--gold)}
+@media(max-width:520px){body{padding:14px 12px 34px}.panel{padding:17px}.grid{grid-template-columns:1fr}.lucky{gap:7px}.lucky .tile{padding:12px 5px}.lucky strong{font-size:15px}.birthday input{width:72px}}
+@media(prefers-reduced-motion:reduce){.card-inner{transition:none}}
 </style>
 </head>
-<body><main class="wrap"><header class="hero"><div class="eyebrow">✦ YOUR DAILY COSMIC NOTE ✦</div><h1>星语星愿</h1><p>抬头看看星空，收下今天的一点小期待</p></header><section class="panel"><div class="choose"><label for="zodiac">选择你的星座</label><select id="zodiac"><option value="白羊座">♈ 白羊座</option><option value="金牛座">♉ 金牛座</option><option value="双子座">♊ 双子座</option><option value="巨蟹座">♋ 巨蟹座</option><option value="狮子座">♌ 狮子座</option><option value="处女座">♍ 处女座</option><option value="天秤座">♎ 天秤座</option><option value="天蝎座">♏ 天蝎座</option><option value="射手座">♐ 射手座</option><option value="摩羯座">♑ 摩羯座</option><option value="水瓶座">♒ 水瓶座</option><option value="双鱼座">♓ 双鱼座</option></select></div><div class="date" id="today"></div><div class="result" id="result" aria-live="polite"></div><div class="actions"><button class="primary" id="copy">复制今日运势</button><button class="secondary" id="share">分享给朋友 ↗</button></div><div class="toast" id="toast"></div></section><p class="note">温馨提示：星座运势仅供娱乐与自我观察，不代表科学预测。<br>愿你今天心有星光，所行皆有收获 ✦</p></main>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<main class="wrap">
+<header class="hero"><div class="eyebrow">✦ YOUR DAILY COSMIC NOTE ✦</div><h1>星语星愿</h1><p>抬头看看星空，收下今天的一点小期待</p></header>
+
+<section class="panel">
+<div class="choose"><label for="zodiac">选择你的星座</label><select id="zodiac">
+<option value="白羊座">♈ 白羊座</option><option value="金牛座">♉ 金牛座</option><option value="双子座">♊ 双子座</option><option value="巨蟹座">♋ 巨蟹座</option><option value="狮子座">♌ 狮子座</option><option value="处女座">♍ 处女座</option><option value="天秤座">♎ 天秤座</option><option value="天蝎座">♏ 天蝎座</option><option value="射手座">♐ 射手座</option><option value="摩羯座">♑ 摩羯座</option><option value="水瓶座">♒ 水瓶座</option><option value="双鱼座">♓ 双鱼座</option>
+</select></div>
+<div class="birthday">
+<label for="birth-month">或输入生日</label>
+<input type="number" id="birth-month" min="1" max="12" inputmode="numeric" placeholder="月" aria-label="出生月份">
+<span>月</span>
+<input type="number" id="birth-day" min="1" max="31" inputmode="numeric" placeholder="日" aria-label="出生日期">
+<span>日</span>
+<span class="hint" id="birthday-hint">自动判断星座，并记住你的选择</span>
+</div>
+<div class="date" id="today"></div>
+
+<div class="tabs" role="tablist" aria-label="运势周期">
+<button type="button" role="tab" id="tab-daily" aria-selected="true">今日运势</button>
+<button type="button" role="tab" id="tab-weekly" aria-selected="false">本周运势</button>
+</div>
+
+<div class="result" id="result" aria-live="polite"></div>
+<div class="actions"><button class="primary" id="copy">复制运势</button><button class="secondary" id="share">分享给朋友 ↗</button></div>
+<div class="toast" id="toast"></div>
+</section>
+
+<section class="panel" aria-labelledby="tarot-title">
+<div class="tarot-head">
+<div><h2 id="tarot-title">✦ 今日塔罗</h2><p>静下心，想着你关心的问题，抽一张大阿卡纳牌。</p></div>
+<button class="primary" id="draw">抽一张牌</button>
+</div>
+<div class="tarot-stage">
+<div class="card-scene"><div class="card-inner" id="card-inner">
+<div class="card-face card-back"><div class="moon">☾</div><div class="stars-row">✦ ✦ ✦</div><div class="sub">星语星愿</div></div>
+<div class="card-face card-front" id="card-front"><div class="symbol" id="card-symbol">✦</div><div class="card-name" id="card-name"></div><div class="card-pos" id="card-pos"></div></div>
+</div></div>
+<div class="tarot-reading" id="tarot-reading"><span class="placeholder">牌面还未揭晓。点击「抽一张牌」，看看星空给你的提示。</span></div>
+</div>
+</section>
+
+<p class="note">温馨提示：星座运势与塔罗仅供娱乐与自我观察，不代表科学预测。<br>愿你今天心有星光，所行皆有收获 ✦</p>
+</main>
 <script>
+'use strict';
 const signs={
-'白羊座':['火象星座','行动力与热情'], '金牛座':['土象星座','稳定与耐心'], '双子座':['风象星座','好奇与沟通'], '巨蟹座':['水象星座','细腻与关怀'], '狮子座':['火象星座','自信与创造'], '处女座':['土象星座','细致与秩序'], '天秤座':['风象星座','平衡与和谐'], '天蝎座':['水象星座','专注与洞察'], '射手座':['火象星座','自由与探索'], '摩羯座':['土象星座','责任与坚持'], '水瓶座':['风象星座','创新与独立'], '双鱼座':['水象星座','想象与共情']};
-const colors=['雾霾蓝','奶油白','薰衣草紫','薄荷绿','香槟金','樱花粉','天空蓝','珊瑚橘','银灰色','森林绿','酒红色','月光黄'];const directions=['东方','东南方','南方','西南方','西方','西北方','北方','东北方'];const topics={love:['一次真诚的交流，可能让关系更进一步。','给彼此一点空间，温柔表达比猜测更有效。','不妨主动分享近况，让好感自然流动。','把注意力放回自己的感受，舒服的关系不必勉强。'],work:['适合先处理最重要的一件事，专注会带来进展。','团队沟通值得多花一点心思，确认细节能减少误会。','灵感可能来自日常观察，记下突然冒出的想法。','稳扎稳打比急于求成更有帮助，给计划留出余地。'],money:['消费前稍作比较，理性规划能让心里更踏实。','适合整理预算与待办账目，暂时避免冲动购物。','留意小额支出，积少成多也是一种管理。','今天更适合学习和规划，而不是冒险做决定。'],health:['记得适当起身活动，给眼睛和肩颈放松时间。','规律饮水与按时吃饭，是照顾自己的小事。','安排一段安静休息时间，让节奏慢下来。','散散步、呼吸新鲜空气，帮助自己恢复精神。']};
-let shareText='';function make(){const s=document.getElementById('zodiac').value;const d=new Date();const key=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();let seed=key;for(const c of s)seed=(seed*31+c.charCodeAt(0))>>>0;function rand(n){seed=(seed*1664525+1013904223)>>>0;return seed%n}const score=72+rand(25),c=colors[rand(colors.length)],num=rand(9)+1,dir=directions[rand(8)];const pick=k=>topics[k][rand(4)];const love=pick('love'),work=pick('work'),money=pick('money'),health=pick('health');const advice=['保持好奇，也给自己一点耐心。今天不必事事完美，完成重要的部分就很好。','遇到不确定的事，先收集信息再行动。相信持续的小进步。','把时间留给真正重要的人和事，适时说不也是一种能力。','今天适合整理思路、轻装前行。一个小小的好习惯也值得坚持。'][rand(4)];document.getElementById('result').innerHTML=`<div class="top"><div><div class="sign">${s} ✦</div><div class="sub">${signs[s][0]} · 今日关键词：${signs[s][1]}</div></div><div class="score"><strong>${score}</strong><span>今日综合指数</span></div></div><div class="grid"><div class="tile"><h3>♡ 爱情运势</h3><p>${love}</p></div><div class="tile"><h3>✧ 事业学业</h3><p>${work}</p></div><div class="tile"><h3>◇ 财富运势</h3><p>${money}</p></div><div class="tile"><h3>☼ 身心状态</h3><p>${health}</p></div></div><div class="lucky"><div class="tile"><span class="sub">幸运颜色</span><strong>${c}</strong></div><div class="tile"><span class="sub">幸运数字</span><strong>${num}</strong></div><div class="tile"><span class="sub">幸运方位</span><strong>${dir}</strong></div></div><div class="advice"><b>✦ 今日小建议</b><br>${advice}</div>`;shareText=`【星语星愿｜今日星座运势】\n${s} · 综合指数 ${score}\n爱情：${love}\n事业学业：${work}\n财富：${money}\n身心：${health}\n幸运颜色：${c}｜幸运数字：${num}｜幸运方位：${dir}\n今日建议：${advice}\n——仅供娱乐参考`}
-const now=new Date();document.getElementById('today').textContent=now.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});document.getElementById('zodiac').addEventListener('change',make);make();document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.writeText(shareText);document.getElementById('toast').textContent='已复制，快去分享给朋友吧！'}catch(e){document.getElementById('toast').textContent='复制暂不可用，请手动选中运势文字。'}};document.getElementById('share').onclick=async()=>{if(navigator.share){try{await navigator.share({title:'星语星愿｜今日星座运势',text:shareText})}catch(e){}}else{try{await navigator.clipboard.writeText(shareText);document.getElementById('toast').textContent='已复制运势内容，可以粘贴分享啦！'}catch(e){document.getElementById('toast').textContent='当前浏览器暂不支持直接分享，请使用复制按钮。'}}};
-</script></body></html>
+'白羊座':['火象星座','行动力与热情'],'金牛座':['土象星座','稳定与耐心'],'双子座':['风象星座','好奇与沟通'],'巨蟹座':['水象星座','细腻与关怀'],'狮子座':['火象星座','自信与创造'],'处女座':['土象星座','细致与秩序'],'天秤座':['风象星座','平衡与和谐'],'天蝎座':['水象星座','专注与洞察'],'射手座':['火象星座','自由与探索'],'摩羯座':['土象星座','责任与坚持'],'水瓶座':['风象星座','创新与独立'],'双鱼座':['水象星座','想象与共情']};
+/* 各星座起始月日（按日期排序，用于生日判断） */
+const signStarts=[[1,20,'水瓶座'],[2,19,'双鱼座'],[3,21,'白羊座'],[4,20,'金牛座'],[5,21,'双子座'],[6,22,'巨蟹座'],[7,23,'狮子座'],[8,23,'处女座'],[9,23,'天秤座'],[10,24,'天蝎座'],[11,23,'射手座'],[12,22,'摩羯座']];
+function daysInMonth(m){return [31,29,31,30,31,30,31,31,30,31,30,31][m-1]}
+function signFromBirthday(month,day){
+  month=+month;day=+day;
+  if(!Number.isInteger(month)||!Number.isInteger(day)||month<1||month>12||day<1||day>daysInMonth(month))return null;
+  let result='摩羯座'; /* 1月1日–1月19日 */
+  for(const [m,d,name] of signStarts){if(month>m||(month===m&&day>=d))result=name}
+  return result;
+}
+const colors=['雾霾蓝','奶油白','薰衣草紫','薄荷绿','香槟金','樱花粉','天空蓝','珊瑚橘','银灰色','森林绿','酒红色','月光黄'];
+const directions=['东方','东南方','南方','西南方','西方','西北方','北方','东北方'];
+const topics={
+love:['一次真诚的交流，可能让关系更进一步。','给彼此一点空间，温柔表达比猜测更有效。','不妨主动分享近况，让好感自然流动。','把注意力放回自己的感受，舒服的关系不必勉强。'],
+work:['适合先处理最重要的一件事，专注会带来进展。','团队沟通值得多花一点心思，确认细节能减少误会。','灵感可能来自日常观察，记下突然冒出的想法。','稳扎稳打比急于求成更有帮助，给计划留出余地。'],
+money:['消费前稍作比较，理性规划能让心里更踏实。','适合整理预算与待办账目，暂时避免冲动购物。','留意小额支出，积少成多也是一种管理。','今天更适合学习和规划，而不是冒险做决定。'],
+health:['记得适当起身活动，给眼睛和肩颈放松时间。','规律饮水与按时吃饭，是照顾自己的小事。','安排一段安静休息时间，让节奏慢下来。','散散步、呼吸新鲜空气，帮助自己恢复精神。']};
+const advices=['保持好奇，也给自己一点耐心。今天不必事事完美，完成重要的部分就很好。','遇到不确定的事，先收集信息再行动。相信持续的小进步。','把时间留给真正重要的人和事，适时说不也是一种能力。','今天适合整理思路、轻装前行。一个小小的好习惯也值得坚持。'];
+const weekKeywords=['蓄势待发','稳步向前','灵感涌现','关系升温','整理收纳','大胆尝试','休养生息','收获小确幸','沟通为王','专注突破','随遇而安','心想事成'];
+const weekTopics={
+love:['这一周适合把心里话说清楚，真诚比技巧更打动人。','关系里的小摩擦不必放大，给彼此一点台阶。','主动安排一次相聚或问候，温度会慢慢升起来。','先照顾好自己的情绪，好的关系从舒服开始。'],
+work:['本周适合推进一件拖了很久的事，开头就是胜利。','与人协作时多确认一次细节，能省下不少返工。','新的想法值得记录下来，周中可能迎来合适的时机。','把任务拆小、逐个完成，节奏感会带来成就感。'],
+money:['本周消费宜精不宜多，为真正喜欢的东西留预算。','适合复盘一笔固定支出，小调整也能积少成多。','遇到心动的好物先放进清单，过两天再决定。','学习一点理财知识，是本周最划算的投资。'],
+health:['本周注意作息规律，睡个好觉胜过一切补剂。','给身体安排两次出汗的机会，状态会明显变好。','久坐的间隙记得站起来活动肩颈和眼睛。','饮食清淡一些，肠胃舒服了心情也跟着轻盈。']};
+const weekAdvices=['这一周不必和别人比速度，按自己的节奏走，每一步都算数。','把最重要的三件事写下来，其余的都可以慢慢来。','遇到变化先别慌，留一点弹性，惊喜常藏在计划外。','周末留半天给自己，充电之后下周会更有力量。'];
+
+/* 确定性伪随机：同一种子得到同一结果 */
+function seededRandom(seedText){
+  let seed=2166136261;
+  for(let i=0;i<seedText.length;i++){seed^=seedText.charCodeAt(i);seed=Math.imul(seed,16777619)}
+  seed>>>=0;
+  return function(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n};
+}
+function dateKey(d){return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+function weekStartOf(d){
+  const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  const offset=(x.getDay()+6)%7; /* 周一为一周开始 */
+  x.setDate(x.getDate()-offset);
+  return x;
+}
+function buildFortune(sign,rand,topicSet,adviceSet){
+  const pick=k=>topicSet[k][rand(topicSet[k].length)];
+  return{
+    sign,score:72+rand(25),
+    love:pick('love'),work:pick('work'),money:pick('money'),health:pick('health'),
+    color:colors[rand(colors.length)],number:rand(9)+1,direction:directions[rand(directions.length)],
+    advice:adviceSet[rand(adviceSet.length)]
+  };
+}
+function dailyFortune(sign,date){
+  const f=buildFortune(sign,seededRandom('daily|'+sign+'|'+dateKey(date)),topics,advices);
+  f.period='今日';f.keyword=signs[sign][1];
+  return f;
+}
+function weeklyFortune(sign,date){
+  const start=weekStartOf(date);
+  const rand=seededRandom('weekly|'+sign+'|'+dateKey(start));
+  const f=buildFortune(sign,rand,weekTopics,weekAdvices);
+  const end=new Date(start);end.setDate(end.getDate()+6);
+  f.period='本周';f.keyword=weekKeywords[rand(weekKeywords.length)];
+  f.rangeLabel=(start.getMonth()+1)+'月'+start.getDate()+'日–'+(end.getMonth()+1)+'月'+end.getDate()+'日';
+  return f;
+}
+
+/* 塔罗大阿卡纳（22 张） */
+const tarotDeck=[
+['愚者','☼','新的旅程正在展开，带着好奇心轻装出发吧。','出发前先看清脚下，别让冲动代替准备。'],
+['魔术师','✦','你手边的资源已经足够，主动行动就能创造可能。','注意别把精力分散在太多事情上，先聚焦一件。'],
+['女祭司','☾','答案藏在直觉里，安静下来听听内心的声音。','有些信息还没浮出水面，不必急着下结论。'],
+['皇后','❀','丰盛与滋养的时期，适合照顾自己和所爱的人。','别过度付出，先把自己的能量补满。'],
+['皇帝','♜','建立秩序和边界，事情会逐渐稳定下来。','适当放下控制欲，柔软一点反而更有效。'],
+['教皇','✚','向有经验的人请教，或遵循既有的规则会更顺利。','不必完全照旧路走，你的答案可以与众不同。'],
+['恋人','♡','一段关系或一个重要选择正等待你真诚面对。','选择时别只听外界的声音，确认自己真正想要什么。'],
+['战车','➤','方向已经明确，带着决心向前推进吧。','速度太快容易失控，先稳住方向再加速。'],
+['力量','∞','温柔而坚定的力量，比强硬更能化解难题。','别对自己太苛刻，耐心也是力量的一部分。'],
+['隐士','🕯','适合独处与反思，在安静中看清下一步。','别把自己关太久，适时向信任的人打开心门。'],
+['命运之轮','◎','变化正在发生，顺势而为可能迎来转机。','低谷只是轮转的一环，稳住心态等待时机。'],
+['正义','⚖','公平与诚实会带来好的结果，适合做决定。','检查一下是否有失衡之处，及时调整。'],
+['倒吊人','▽','换个角度看问题，停顿也是一种前进。','别无谓地牺牲自己，该放手时就放手。'],
+['死神','✿','一个阶段正在结束，为新的开始腾出空间。','抗拒改变只会更累，试着温柔地告别过去。'],
+['节制','≈','平衡与调和是关键词，慢慢来比较快。','注意生活节奏是否失衡，给自己留出缓冲。'],
+['恶魔','♠','留意让你上瘾或被束缚的习惯，看清它就能松绑。','你正在挣脱旧的束缚，自由就在不远处。'],
+['高塔','⚡','突如其来的变化会打破旧结构，也带来重建的机会。','提前检查隐患，小修小补能避免大动荡。'],
+['星星','★','希望与灵感正在恢复，相信未来值得期待。','暂时看不清方向也没关系，先照顾好当下的自己。'],
+['月亮','☽','情绪和潜意识活跃，梦境可能藏着提示。','迷雾正在散开，真相会逐渐清晰。'],
+['太阳','☀','明朗、活力与好消息，尽情享受这份光亮。','快乐不必等条件完美，先允许自己开心一点。'],
+['审判','♪','适合复盘与觉醒，过去的经验正在召唤你升级。','别被旧的自我怀疑拖住，你已经和以前不一样了。'],
+['世界','◉','一个周期圆满完成，值得为自己庆祝。','只差最后一步，把收尾工作认真做完。']
+];
+function drawTarot(randomFn){
+  const rand=randomFn||Math.random;
+  const index=Math.floor(rand()*tarotDeck.length);
+  const reversed=rand()<0.5;
+  const [name,symbol,upright,rev]=tarotDeck[index];
+  return{name,symbol,reversed,meaning:reversed?rev:upright};
+}
+
+/* ---------- 界面状态 ---------- */
+const $=id=>document.getElementById(id);
+let currentTab='daily';
+let currentFortune=null;
+let tarotResult=null;
+const store={
+  get(k){try{return localStorage.getItem(k)}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+};
+function renderFortune(){
+  const sign=$('zodiac').value;
+  const now=new Date();
+  currentFortune=currentTab==='daily'?dailyFortune(sign,now):weeklyFortune(sign,now);
+  const f=currentFortune;
+  const periodLabel=f.period==='本周'?('本周 · '+f.rangeLabel):'今日';
+  $('result').innerHTML=
+    '<div class="top"><div><div class="sign">'+sign+' ✦</div>'+
+    '<div class="sub">'+signs[sign][0]+' · '+periodLabel+'关键词：'+f.keyword+'</div></div>'+
+    '<div class="score"><strong>'+f.score+'</strong><span>'+f.period+'综合指数</span></div></div>'+
+    '<div class="grid">'+
+    '<div class="tile"><h3>♡ 爱情运势</h3><p>'+f.love+'</p></div>'+
+    '<div class="tile"><h3>✧ 事业学业</h3><p>'+f.work+'</p></div>'+
+    '<div class="tile"><h3>◇ 财富运势</h3><p>'+f.money+'</p></div>'+
+    '<div class="tile"><h3>☼ 身心状态</h3><p>'+f.health+'</p></div></div>'+
+    '<div class="lucky">'+
+    '<div class="tile"><span class="sub">幸运颜色</span><strong>'+f.color+'</strong></div>'+
+    '<div class="tile"><span class="sub">幸运数字</span><strong>'+f.number+'</strong></div>'+
+    '<div class="tile"><span class="sub">幸运方位</span><strong>'+f.direction+'</strong></div></div>'+
+    '<div class="advice"><b>✦ '+f.period+'小建议</b><br>'+f.advice+'</div>';
+  $('tab-daily').setAttribute('aria-selected',currentTab==='daily'?'true':'false');
+  $('tab-weekly').setAttribute('aria-selected',currentTab==='weekly'?'true':'false');
+}
+function shareText(){
+  const f=currentFortune;if(!f)return '';
+  let text='【星语星愿｜'+f.period+'星座运势】\n'+f.sign+' · 综合指数 '+f.score+'\n'+
+    '关键词：'+f.keyword+'\n爱情：'+f.love+'\n事业学业：'+f.work+'\n财富：'+f.money+'\n身心：'+f.health+'\n'+
+    '幸运颜色：'+f.color+'｜幸运数字：'+f.number+'｜幸运方位：'+f.direction+'\n'+
+    f.period+'建议：'+f.advice;
+  if(tarotResult){
+    text+='\n【今日塔罗】'+tarotResult.name+'（'+(tarotResult.reversed?'逆位':'正位')+'）：'+tarotResult.meaning;
+  }
+  return text+'\n——仅供娱乐参考';
+}
+function onBirthdayInput(){
+  const m=$('birth-month').value,d=$('birth-day').value;
+  if(m===''||d===''){$('birthday-hint').textContent='自动判断星座，并记住你的选择';return}
+  const sign=signFromBirthday(m,d);
+  if(!sign){$('birthday-hint').textContent='这个日期好像不存在，再检查一下哦';return}
+  $('zodiac').value=sign;
+  store.set('xyxy_birthday',(+m)+'-'+(+d));
+  store.set('xyxy_sign',sign);
+  $('birthday-hint').textContent='你是'+sign+'，已经记住啦';
+  renderFortune();
+}
+function restorePreferences(){
+  const birthday=store.get('xyxy_birthday');
+  if(birthday){
+    const parts=birthday.split('-');
+    if(parts.length===2){$('birth-month').value=parts[0];$('birth-day').value=parts[1]}
+  }
+  const savedSign=store.get('xyxy_sign');
+  if(savedSign&&signs[savedSign]){$('zodiac').value=savedSign}
+  else if(birthday){
+    const parts=birthday.split('-');
+    const sign=signFromBirthday(parts[0],parts[1]);
+    if(sign)$('zodiac').value=sign;
+  }
+  if(birthday)$('birthday-hint').textContent='已恢复你上次的星座：'+$('zodiac').value;
+}
+let drawing=false;
+function onDraw(){
+  if(drawing)return;
+  drawing=true;
+  const btn=$('draw');btn.disabled=true;
+  const inner=$('card-inner');
+  const reveal=()=>{
+    tarotResult=drawTarot();
+    $('card-symbol').textContent=tarotResult.symbol;
+    $('card-name').textContent=tarotResult.name;
+    $('card-pos').textContent=tarotResult.reversed?'逆位':'正位';
+    $('card-front').classList.toggle('reversed',tarotResult.reversed);
+    $('tarot-reading').innerHTML='<strong>'+tarotResult.name+' · '+(tarotResult.reversed?'逆位':'正位')+'</strong><br>'+tarotResult.meaning+'<br><span class="placeholder">不满意可以再抽一次，复制运势时也会带上这张牌。</span>';
+    inner.classList.add('flipped');
+    btn.textContent='再抽一张';
+    drawing=false;btn.disabled=false;
+  };
+  if(inner.classList.contains('flipped')){
+    inner.classList.remove('flipped');
+    setTimeout(reveal,420);
+  }else{
+    reveal();
+  }
+}
+async function copyShare(){
+  try{await navigator.clipboard.writeText(shareText());$('toast').textContent='已复制，快去分享给朋友吧！'}
+  catch(e){$('toast').textContent='复制暂不可用，请手动选中运势文字。'}
+}
+function init(){
+  const now=new Date();
+  $('today').textContent=now.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+  restorePreferences();
+  renderFortune();
+  $('zodiac').addEventListener('change',()=>{store.set('xyxy_sign',$('zodiac').value);renderFortune()});
+  $('birth-month').addEventListener('input',onBirthdayInput);
+  $('birth-day').addEventListener('input',onBirthdayInput);
+  $('tab-daily').addEventListener('click',()=>{currentTab='daily';renderFortune()});
+  $('tab-weekly').addEventListener('click',()=>{currentTab='weekly';renderFortune()});
+  $('draw').addEventListener('click',onDraw);
+  $('copy').addEventListener('click',copyShare);
+  $('share').addEventListener('click',async()=>{
+    if(navigator.share){try{await navigator.share({title:'星语星愿｜星座运势',text:shareText()})}catch(e){}}
+    else{
+      try{await navigator.clipboard.writeText(shareText());$('toast').textContent='已复制运势内容，可以粘贴分享啦！'}
+      catch(e){$('toast').textContent='当前浏览器暂不支持直接分享，请使用复制按钮。'}
+    }
+  });
+  initStars();
+}
+
+/* ---------- 星星闪烁 + 流星背景 ---------- */
+function initStars(){
+  const canvas=$('stars');if(!canvas||!canvas.getContext)return;
+  const ctx=canvas.getContext('2d');if(!ctx)return;
+  const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let stars=[],meteor=null,w=0,h=0,raf=null;
+  function resize(){
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    w=window.innerWidth;h=window.innerHeight;
+    canvas.width=w*dpr;canvas.height=h*dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const count=Math.min(160,Math.max(60,Math.floor(w*h/9000)));
+    stars=Array.from({length:count},()=>({
+      x:Math.random()*w,y:Math.random()*h,
+      r:Math.random()*1.4+0.4,
+      phase:Math.random()*Math.PI*2,
+      speed:0.4+Math.random()*1.2,
+      gold:Math.random()<0.25
+    }));
+    if(reduced)draw(0);
+  }
+  function draw(t){
+    ctx.clearRect(0,0,w,h);
+    for(const s of stars){
+      const alpha=reduced?0.75:0.35+0.6*Math.abs(Math.sin(s.phase+t*0.001*s.speed));
+      ctx.beginPath();
+      ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      ctx.fillStyle=s.gold?('rgba(244,207,131,'+alpha+')'):('rgba(255,255,255,'+alpha+')');
+      ctx.fill();
+    }
+    if(meteor){
+      const m=meteor;
+      const grad=ctx.createLinearGradient(m.x,m.y,m.x-m.vx*14,m.y-m.vy*14);
+      grad.addColorStop(0,'rgba(255,255,255,'+m.life+')');
+      grad.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.strokeStyle=grad;ctx.lineWidth=2;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(m.x,m.y);ctx.lineTo(m.x-m.vx*14,m.y-m.vy*14);ctx.stroke();
+      m.x+=m.vx;m.y+=m.vy;m.life-=0.012;
+      if(m.life<=0||m.x>w+80||m.y>h+80)meteor=null;
+    }else if(!reduced&&Math.random()<0.003){
+      meteor={x:Math.random()*w*0.7,y:Math.random()*h*0.3,vx:5+Math.random()*3,vy:3+Math.random()*2,life:0.9};
+    }
+  }
+  function loop(t){draw(t);raf=requestAnimationFrame(loop)}
+  resize();
+  window.addEventListener('resize',resize);
+  if(!reduced){
+    raf=requestAnimationFrame(loop);
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){if(raf)cancelAnimationFrame(raf);raf=null}
+      else if(!raf){raf=requestAnimationFrame(loop)}
+    });
+  }
+}
+if(typeof document!=='undefined'&&document.getElementById('zodiac'))init();
+/* 供自动化测试使用 */
+if(typeof window!=='undefined')window.__xyxyTest={signFromBirthday,dailyFortune,weeklyFortune,weekStartOf,drawTarot,tarotDeck};
+</script>
+</body>
+</html>
