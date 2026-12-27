@@ -57,6 +57,12 @@ input::placeholder{color:#9d8fc4}
 .hide{display:none}
 .row2{display:flex;gap:10px}.row2>*{flex:1}
 .mt{margin-top:12px}
+.lbrow{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;background:rgba(0,0,0,.22);margin-bottom:8px;font-size:15px}
+.lbrow .rk{flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.15);text-align:center;line-height:30px;font-weight:700}
+.lbrow.top .rk{background:linear-gradient(135deg,#ff5d8f,#ffb35c)}
+.lbrow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbrow .sc{font-weight:800;color:#ffb35c}
+.lbrow small{color:#b7a6e8}
 </style>
 </head>
 <body>
@@ -80,6 +86,50 @@ function dec(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 var app=document.getElementById('app');
 
+/* ---------- 免费后端同步成绩（双写，任一可用即可） ---------- */
+var KV='https://kvdb.io/YNmnMJM6GM9XK3LmxqSRx/';
+var RA='https://api.restful-api.dev/objects';
+function fetchT(url,opt,ms){opt=opt||{};return new Promise(function(res,rej){
+  var done=false;var t=setTimeout(function(){if(!done){done=true;rej(new Error('timeout'))}},ms||8000);
+  fetch(url,opt).then(function(r){if(!done){done=true;clearTimeout(t);res(r)}},function(e){if(!done){done=true;clearTimeout(t);rej(e)}});
+})}
+function kvGet(id){return fetchT(KV+id).then(function(r){if(!r.ok)throw 0;return r.json()})}
+function kvPut(id,obj){return fetchT(KV+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)}).then(function(r){if(!r.ok)throw 0;return true})}
+function raCreate(obj){return fetchT(RA,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'moqi-quiz',data:obj})}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return j.id})}
+function raGet(oid){return fetchT(RA+'/'+oid).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return j.data})}
+function raPut(oid,obj){return fetchT(RA+'/'+oid,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'moqi-quiz',data:obj})}).then(function(r){if(!r.ok)throw 0;return true})}
+function mergeScores(a,b){var seen={},out=[];(a||[]).concat(b||[]).forEach(function(x){var k=x.k||(x.n+'|'+x.s+'|'+x.t);if(!seen[k]){seen[k]=1;out.push(x)}});out.sort(function(x,y){return y.s-x.s||x.t-y.t});return out}
+function loadBoard(id,oid){
+  var jobs=[kvGet(id).then(function(d){return d.scores||[]},function(){return null})];
+  if(oid)jobs.push(raGet(oid).then(function(d){return (d&&d.scores)||[]},function(){return null}));
+  return Promise.all(jobs).then(function(rs){
+    var ok=rs.filter(function(r){return r!==null});
+    if(!ok.length)throw new Error('offline');
+    var all=[];ok.forEach(function(r){all=mergeScores(all,r)});return all;
+  });
+}
+function submitScore(id,oid,entry,quizName){
+  var jobs=[];
+  jobs.push(kvGet(id).catch(function(){return{name:quizName,scores:[]}}).then(function(d){
+    d.scores=mergeScores(d.scores,[entry]);return kvPut(id,d);
+  }));
+  if(oid)jobs.push(raGet(oid).catch(function(){return{name:quizName,scores:[]}}).then(function(d){
+    d=d||{name:quizName,scores:[]};d.scores=mergeScores(d.scores,[entry]);return raPut(oid,d);
+  }));
+  return Promise.all(jobs.map(function(j){return j.then(function(){return true},function(){return false})}))
+    .then(function(rs){if(rs.indexOf(true)<0)throw new Error('offline');return true});
+}
+function lbHTML(scores,myKey){
+  if(!scores.length)return '<p class="hint">还没有人答，快把链接发给朋友吧。</p>';
+  return scores.map(function(x,i){
+    return '<div class="lbrow'+(i<3?' top':'')+'"><div class="rk">'+(i+1)+'</div><div class="nm">'+esc(x.n)
+      +(x.k===myKey?' <small>(你)</small>':'')+'<br><small>'+esc(x.tt||'')+' · 答对 '+x.r+'/'+x.total+'</small></div>'
+      +'<div class="sc">'+x.s+'分</div></div>';
+  }).join('');
+}
+function randId(){var c='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789',s='';for(var i=0;i<10;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
+
+
 /* ---------- 答题模式 ---------- */
 function getQuiz(){
   var m=(location.hash+location.search).match(/[#?&]q=([A-Za-z0-9\-_]+)/);
@@ -89,7 +139,7 @@ function getQuiz(){
       if(typeof it[0]==='number'){var b=FLAT[it[0]];return{q:b.q,opts:b.opts,a:it[1]}}
       return{q:it[1],opts:it[2],a:it[3]};
     });
-    return{name:d.n||'神秘人',qs:qs};
+    return{name:d.n||'神秘人',qs:qs,id:d.i||null,oid:d.o||null};
   }catch(e){return null}
 }
 function titleOf(p){
@@ -142,6 +192,20 @@ function renderAnswer(quiz){
     document.getElementById('copyres').onclick=function(){
       copyText('我答了「'+quiz.name+'」的默契大考验，'+quiz.qs.length+'道题答对'+right+'道，默契值'+p+'分，称号「'+t+'」！你也来试试：'+location.href,this);
     };
+    if(quiz.id){
+      var entry={n:myName,s:p,r:right,total:quiz.qs.length,t:Date.now(),k:randId()+Date.now()};
+      var lb=document.createElement('div');lb.className='card mt';
+      lb.innerHTML='<label>排行榜（成绩同步中…）</label><div id="lblist"><p class="hint">正在把你的成绩发给 '+esc(quiz.name)+' …</p></div>';
+      app.appendChild(lb);
+      submitScore(quiz.id,quiz.oid,entry,quiz.name).then(function(){
+        return loadBoard(quiz.id,quiz.oid);
+      }).then(function(scores){
+        lb.innerHTML='<label>排行榜 · 谁最了解 '+esc(quiz.name)+'</label>'+lbHTML(scores,entry.k)
+          +'<p class="hint">你的成绩已同步，'+esc(quiz.name)+' 打开成绩链接就能看到。</p>';
+      }).catch(function(){
+        lb.innerHTML='<label>排行榜</label><p class="hint">成绩同步失败（网络问题），可以截图或复制成绩发给 '+esc(quiz.name)+'。</p>';
+      });
+    }
     document.getElementById('again').onclick=function(){idx=0;picked=[];step()};
     document.getElementById('mine2').onclick=function(){location.hash='';location.search='';renderCreate()};
     window.scrollTo(0,0);
@@ -169,7 +233,7 @@ function renderCreate(){
     +'<div class="row2 mt"><input type="text" id="co3" placeholder="选项C（可空）"><input type="text" id="co4" placeholder="选项D（可空）"></div>'
     +'<div class="mt"><button class="btn ghost" id="addcustom">+ 加入这道题</button></div></div>'
     +'<div class="card" id="selcard"><label>已选题目（点选项标出你的正确答案，绿色为答案）</label><div id="sellist"><p class="hint">还没选题，从上面题库点选吧。</p></div></div>'
-    +'<div id="linkarea"></div>'
+    +'<div id="linkarea"></div><div id="myquizzes"></div>'
     +'<div class="bar"><div class="in"><div class="cnt" id="cnt">已选 0/'+target+'</div><button class="btn" id="gen" disabled>生成答题链接</button></div></div>';
   var chips=document.getElementById('chips');
   Object.keys(BANK).forEach(function(c){
@@ -237,25 +301,87 @@ function renderCreate(){
   document.getElementById('gen').onclick=function(){
     var name=document.getElementById('cname').value.trim();
     if(!name){alert('先填你的名字');document.getElementById('cname').focus();return}
-    var data={n:name,d:sel.map(function(s){return s.bank!==null?[s.bank,s.a]:['c',s.q,s.opts,s.a]})};
-    var link=location.origin+location.pathname+'#q='+enc(data);
-    var la=document.getElementById('linkarea');
-    la.innerHTML='<div class="card"><label>你的答题链接（发给朋友，点开直接答，不用登录）</label>'
-      +'<div class="linkbox">'+esc(link)+'</div>'
-      +'<div class="mt"><button class="btn" id="copylink">复制链接</button></div>'
-      +'<button class="btn ghost" id="copytxt">复制带文案的邀请</button>'
-      +'<button class="btn ghost" id="tryit">自己先试答一遍</button></div>';
-    document.getElementById('copylink').onclick=function(){copyText(link,this)};
-    document.getElementById('copytxt').onclick=function(){copyText('【默契大考验】'+name+'出了'+target+'道题考你，看你有多了解TA，点开直接答：'+link,this)};
-    document.getElementById('tryit').onclick=function(){window.open(link,'_blank')};
-    la.scrollIntoView({behavior:'smooth'});
+    var btn=this;btn.disabled=true;btn.textContent='生成中…';
+    var qid=randId();
+    var init={name:name,scores:[]};
+    Promise.all([
+      kvPut(qid,init).then(function(){return true},function(){return false}),
+      raCreate({qid:qid,name:name,scores:[]}).then(function(id){return id},function(){return null})
+    ]).then(function(rs){
+      btn.disabled=false;refresh();
+      var oid=rs[1];
+      var data={n:name,i:qid,d:sel.map(function(s){return s.bank!==null?[s.bank,s.a]:['c',s.q,s.opts,s.a]})};
+      if(oid)data.o=oid;
+      var base=location.origin+location.pathname;
+      var link=base+'#q='+enc(data);
+      var board=base+'#b='+enc({i:qid,o:oid,n:name});
+      try{
+        var mine=JSON.parse(localStorage.getItem('moqi-mine')||'[]');
+        mine.unshift({i:qid,o:oid,n:name,link:link,board:board,t:Date.now()});
+        localStorage.setItem('moqi-mine',JSON.stringify(mine.slice(0,20)));
+      }catch(e){}
+      var la=document.getElementById('linkarea');
+      la.innerHTML='<div class="card"><label>答题链接（发给朋友，点开直接答，不用登录）</label>'
+        +'<div class="linkbox">'+esc(link)+'</div>'
+        +'<div class="mt"><button class="btn" id="copylink">复制答题链接</button></div>'
+        +'<button class="btn ghost" id="copytxt">复制带文案的邀请</button>'
+        +'<button class="btn ghost" id="tryit">自己先试答一遍</button></div>'
+        +'<div class="card"><label>你的成绩链接（自己收藏，看谁答了多少分）</label>'
+        +'<div class="linkbox">'+esc(board)+'</div>'
+        +'<div class="mt"><button class="btn ghost" id="copyboard">复制成绩链接</button></div>'
+        +'<button class="btn ghost" id="openboard">打开排行榜</button>'
+        +'<p class="hint">朋友答完会自动同步到排行榜。这个成绩链接别发给答题的人。</p></div>';
+      document.getElementById('copylink').onclick=function(){copyText(link,this)};
+      document.getElementById('copytxt').onclick=function(){copyText('【默契大考验】'+name+'出了'+target+'道题考你，看你有多了解TA，点开直接答：'+link,this)};
+      document.getElementById('tryit').onclick=function(){window.open(link,'_blank')};
+      document.getElementById('copyboard').onclick=function(){copyText(board,this)};
+      document.getElementById('openboard').onclick=function(){window.open(board,'_blank')};
+      renderMine();
+      la.scrollIntoView({behavior:'smooth'});
+    });
   };
+  function renderMine(){
+    var box=document.getElementById('myquizzes');if(!box)return;
+    var mine=[];try{mine=JSON.parse(localStorage.getItem('moqi-mine')||'[]')}catch(e){}
+    if(!mine.length){box.innerHTML='';return}
+    box.innerHTML='<div class="card"><label>我出的题（看成绩）</label>'+mine.map(function(m,i){
+      return '<div class="lbrow"><div class="nm">'+esc(m.n)+' 的考验<br><small>'+new Date(m.t).toLocaleString()+'</small></div>'
+        +'<button class="btn ghost" style="width:auto;padding:9px 14px" data-board="'+i+'">排行榜</button></div>';
+    }).join('')+'</div>';
+    box.querySelectorAll('[data-board]').forEach(function(b){b.onclick=function(){window.open(mine[+b.dataset.board].board,'_blank')}});
+  }
+  renderMine();
   renderBank();refresh();
 }
 
-var quiz=getQuiz();
-if(quiz)renderAnswer(quiz);else renderCreate();
-window.addEventListener('hashchange',function(){var q=getQuiz();if(q)renderAnswer(q)});
+function getBoard(){
+  var m=(location.hash+location.search).match(/[#?&]b=([A-Za-z0-9\-_]+)/);
+  if(!m)return null;
+  try{var d=dec(m[1]);return d&&d.i?d:null}catch(e){return null}
+}
+function renderBoard(b){
+  app.innerHTML='<h1 style="font-size:26px">排行榜</h1>'
+    +'<p class="sub">谁最了解 '+esc(b.n||'出题人')+'？朋友答完会自动出现在这里。</p>'
+    +'<div class="card"><div id="blist"><p class="hint">加载中…</p></div></div>'
+    +'<button class="btn" id="brefresh">刷新成绩</button>'
+    +'<button class="btn ghost" id="bmine">我也要出题考朋友</button>';
+  document.getElementById('bmine').onclick=function(){location.hash='';renderCreate()};
+  function load(){
+    var el=document.getElementById('blist');el.innerHTML='<p class="hint">加载中…</p>';
+    loadBoard(b.i,b.o).then(function(scores){el.innerHTML=lbHTML(scores,null)})
+    .catch(function(){el.innerHTML='<p class="hint">加载失败，检查网络后点刷新。</p>'});
+  }
+  document.getElementById('brefresh').onclick=load;
+  load();
+  setInterval(function(){if(getBoard())load()},30000);
+}
+function route(){
+  var b=getBoard();if(b){renderBoard(b);return}
+  var q=getQuiz();if(q){renderAnswer(q);return}
+  renderCreate();
+}
+route();
+window.addEventListener('hashchange',route);
 </script>
 </body>
 </html>
