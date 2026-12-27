@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>默契大考验 · 你有多了解我</title>
+<meta name="description" content="自己出题考考朋友，看谁最了解你。点开链接直接答题，不用登录。">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(160deg,#1b1035,#3b1454 55%,#5c1a4d);color:#fff;min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 110px}
+h1{font-size:34px;margin:14px 0 4px;text-align:center;letter-spacing:2px}
+.sub{text-align:center;color:#d9c8ff;margin:0 0 20px;font-size:14px}
+.card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:16px;margin-bottom:14px}
+label{font-size:14px;color:#e6dcff;display:block;margin-bottom:8px}
+input[type=text],textarea{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:#fff;font-size:16px;outline:none}
+input::placeholder{color:#9d8fc4}
+.tiers{display:flex;gap:10px}
+.tier{flex:1;padding:12px 0;text-align:center;border-radius:14px;border:2px solid rgba(255,255,255,.2);cursor:pointer;background:rgba(0,0,0,.2)}
+.tier b{font-size:20px;display:block}
+.tier span{font-size:12px;color:#cbbcf5}
+.tier.on{border-color:#ff5d8f;background:rgba(255,93,143,.18)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);font-size:13px;cursor:pointer}
+.chip.on{background:#ff5d8f;border-color:#ff5d8f;font-weight:700}
+.bq{padding:11px 12px;border-radius:12px;background:rgba(0,0,0,.22);margin-bottom:8px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.45}
+.bq .box{flex:0 0 auto;width:20px;height:20px;border-radius:6px;border:2px solid #b7a6e8;margin-top:1px;text-align:center;line-height:17px;font-size:14px;color:#fff}
+.bq.sel{outline:2px solid #ff5d8f}
+.bq.sel .box{background:#ff5d8f;border-color:#ff5d8f}
+.bq small{display:block;color:#b7a6e8;font-size:12px;margin-top:2px}
+.btn{display:block;width:100%;padding:15px;border:none;border-radius:14px;background:linear-gradient(90deg,#ff5d8f,#ff8a5c);color:#fff;font-size:17px;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.45}
+.btn.ghost{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);font-weight:500;font-size:15px}
+.btn+.btn{margin-top:10px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(24,12,48,.94);backdrop-filter:blur(8px);padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.15)}
+.bar .in{max-width:560px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.bar .cnt{flex:0 0 auto;font-size:14px;color:#e6dcff}
+.bar .btn{flex:1}
+.prog{height:8px;background:rgba(255,255,255,.15);border-radius:99px;overflow:hidden;margin:10px 0}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,#ff5d8f,#ffb35c);border-radius:99px;transition:width .3s}
+.sq{padding:12px;border-radius:12px;background:rgba(0,0,0,.22);margin-bottom:10px}
+.sq .t{font-size:15px;margin-bottom:9px;line-height:1.45}
+.sq .del{float:right;color:#ff9db8;cursor:pointer;font-size:13px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{padding:8px 13px;border-radius:999px;border:1.5px solid rgba(255,255,255,.3);font-size:14px;cursor:pointer;background:rgba(255,255,255,.06)}
+.opt.right{background:#2fbf71;border-color:#2fbf71;font-weight:700}
+.hint{font-size:12px;color:#b7a6e8;margin-top:8px}
+.ansopt{display:block;width:100%;text-align:left;padding:15px;margin-bottom:10px;border-radius:14px;border:2px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#fff;font-size:16px;cursor:pointer}
+.ansopt:active{border-color:#ff5d8f;background:rgba(255,93,143,.2)}
+.qbig{font-size:21px;line-height:1.5;margin:18px 0}
+.score{font-size:72px;font-weight:800;text-align:center;margin:10px 0 0;background:linear-gradient(90deg,#ff5d8f,#ffb35c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.title2{text-align:center;font-size:24px;font-weight:700;margin:2px 0 6px}
+.rev{padding:11px 12px;border-radius:12px;background:rgba(0,0,0,.22);margin-bottom:8px;font-size:14px;line-height:1.55}
+.rev .ok{color:#4be38a}.rev .no{color:#ff7d9c}
+.linkbox{word-break:break-all;font-size:13px;background:rgba(0,0,0,.3);padding:12px;border-radius:12px;line-height:1.6;color:#ffd9e6}
+.hide{display:none}
+.row2{display:flex;gap:10px}.row2>*{flex:1}
+.mt{margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+var BANK={
+"食物喜好":[["我最喜欢的食物是？",["火锅","烧烤","麻辣烫","汉堡"]],["我喝奶茶必点？",["珍珠奶茶","果茶","纯茶","不喝奶茶"]],["我吃辣的程度？",["无辣不欢","微辣","一点不吃","看心情"]],["早餐我通常？",["每天吃","偶尔吃","从不吃","只喝咖啡"]],["我最讨厌的食物？",["香菜","榴莲","苦瓜","肥肉"]],["夜宵首选？",["小龙虾","烧烤串","泡面","炸鸡"]],["我吃火锅必点？",["毛肚","肥牛","虾滑","鸭血"]],["甜咸之争我站哪边？",["甜党","咸党","都行","看食物"]],["我喝酒吗？",["千杯不醉","小酌怡情","一杯倒","滴酒不沾"]],["我最爱的水果？",["西瓜","草莓","芒果","葡萄"]],["我点外卖最常点？",["黄焖鸡","麻辣烫","汉堡炸鸡","盖浇饭"]],["咖啡还是茶？",["咖啡","茶","奶茶","白开水"]]],
+"恋爱经历":[["我谈过几次恋爱？",["0次","1次","2次","3次以上"]],["我初恋在什么时候？",["初中","高中","大学","还没谈过"]],["我喜欢的类型？",["温柔型","活泼型","高冷型","搞笑型"]],["我表白的方式？",["当面说","发消息","写情书","等对方表白"]],["我吃醋时？",["直接说","生闷气","阴阳怪气","不吃醋"]],["约会首选？",["看电影","吃饭","逛街","宅家打游戏"]],["我分手的原因通常是？",["性格不合","异地","没感觉了","没分过手"]],["我谈恋爱粘人吗？",["超粘","一般","很独立","看对方"]],["我记得纪念日吗？",["全记得","记个大概","经常忘","不过纪念日"]],["吵架谁先低头？",["我先","对方先","冷战到底","不吵架"]],["我理想的结婚年龄？",["25岁前","25-28岁","30岁后","不结婚"]],["我暗恋过别人吗？",["有，刻骨铭心","有，淡淡的","没有","正在暗恋"]]],
+"生活习惯":[["我几点睡觉？",["11点前","12点","凌晨1-2点","通宵"]],["我起床第一件事？",["看手机","上厕所","喝水","赖床"]],["我洗澡爱唱歌吗？",["演唱会级别","哼两句","不唱","洗澡不带手机"]],["我房间的状态？",["整洁","乱中有序","狗窝","看心情收拾"]],["我出门必带？",["手机耳机","纸巾","充电宝","啥都不带"]],["我迟到的频率？",["从不","偶尔","经常","迟到大王"]],["我存钱吗？",["定期存","月光族","有小金库","花呗度日"]],["我运动的频率？",["每天","一周几次","偶尔","从不"]],["我刷手机最久看？",["短视频","游戏","小说","聊天"]],["我熬夜干啥？",["打游戏","刷视频","学习工作","睡不着"]],["我洗头的频率？",["每天","两天一次","三天一次","看油不油"]],["我的记性怎么样？",["过目不忘","还行","转头就忘","金鱼脑"]]],
+"性格":[["我是i人还是e人？",["纯i","纯e","i里带e","e里带i"]],["我生气时？",["爆发","沉默","哭","冷笑"]],["我的社恐程度？",["社牛","正常","有点社恐","重度社恐"]],["我做决定？",["果断","纠结半天","听别人的","抛硬币"]],["我的哭点？",["铁石心肠","正常","泪失禁","看电影必哭"]],["我的脾气？",["一点就着","温和","闷骚","看人下菜"]],["我是话痨吗？",["停不下来","看对象","话少","网上话痨现实哑巴"]],["我怕黑吗？",["不怕","有点怕","很怕","怕鬼不怕黑"]],["我记仇吗？",["当场报","记小本本","转头就忘","君子报仇十年不晚"]],["我自信吗？",["超自信","还行","自卑","间歇性自信"]],["我的拖延症？",["没有","轻度","重度","ddl战士"]],["我的笑点？",["很高","正常","很低","笑点奇怪"]]],
+"爱好":[["我最爱的游戏？",["王者荣耀","原神","吃鸡","不打游戏"]],["我追星吗？",["狂热粉","路人粉","不追","只追纸片人"]],["我喜欢的运动？",["篮球","跑步","健身","躺着"]],["我听歌的类型？",["流行","说唱","民谣","二次元"]],["我看番吗？",["老二次元","偶尔看","不看","只看国漫"]],["我的爱好花钱最多在？",["游戏","鞋服","吃","数码"]],["我喜欢旅游吗？",["说走就走","偶尔","宅家","没钱旅游"]],["我养宠物吗？",["养猫","养狗","想养没养","不喜欢"]],["我看小说的类型？",["玄幻","言情","悬疑","不看"]],["我唱歌的水平？",["麦霸","能听","跑调","不敢唱"]],["我的拍照技术？",["大师级","还行","直男视角","只拍风景"]],["我周末干啥？",["睡觉","出去玩","打游戏","学习工作"]]],
+"梦想":[["我想赚多少钱？",["够花就行","一百万","一千万","亿万富翁"]],["我梦想的职业？",["创业当老板","体制内","自由职业","躺平收租"]],["我想住在哪？",["大城市","老家","海边","山里"]],["中彩票第一件事？",["买房","辞职旅游","存起来","先告诉爸妈"]],["我想环游世界吗？",["梦想","想但没钱","不想","已经在路上"]],["我退休想干啥？",["养花种菜","环游世界","带孙子","继续赚钱"]],["我想出名吗？",["想当网红","低调做人","出名但不想露脸","无所谓"]],["我的人生目标？",["财富自由","家庭幸福","事业成功","开心就好"]],["我想学什么技能？",["乐器","外语","编程","厨艺"]],["我想开什么店？",["奶茶店","火锅店","书店","不想开店"]],["我的理想座驾？",["跑车","SUV","电动车","地铁就行"]],["我想活到几岁？",["80岁","100岁","长生不老","顺其自然"]]],
+"糗事":[["我最糗的事？",["认错人","摔个狗吃屎","发错消息","裤子拉链没拉"]],["我上课睡着过吗？",["经常","偶尔","从不","睡着还打呼"]],["我发错过消息吗？",["社死现场","偶尔","从不","撤回手速快"]],["我迷路过吗？",["路痴本痴","偶尔","活地图","靠导航"]],["我考试作弊过吗？",["没有","想过没敢","被抓过","学霸不需要"]],["我酒后干过啥？",["哭","唱歌","表白","断片"]],["我摔过最惨的一次？",["骨折","擦伤","没摔过","掉沟里"]],["我认错人叫错名？",["经常","偶尔","从不","装不认识"]],["我忘带钥匙？",["经常","偶尔","从不","翻窗进家"]],["我当众出过丑？",["演讲忘词","裤子破了","肚子叫","没出过"]],["我手机掉过哪？",["马桶","水里","摔碎屏","没掉过"]],["我迟到的借口？",["堵车","闹钟没响","拉肚子","不找借口"]]],
+"校园日常":[["我上课坐哪？",["前排学霸区","中间","后排摸鱼","逃课"]],["我最怕哪科？",["数学","英语","物理","都怕"]],["我逃过课吗？",["经常","偶尔","从不","只逃水课"]],["我食堂最爱的窗口？",["麻辣烫","盖浇饭","面条","自选菜"]],["我的宿舍关系？",["亲如兄弟姐妹","还行","塑料","独居"]],["我考试靠？",["实力","临时抱佛脚","运气","老师捞"]],["我参加社团吗？",["活跃分子","挂名","没参加","社团团长"]],["我早八的状态？",["精神抖擞","行尸走肉","直接缺席","咖啡续命"]],["我去图书馆吗？",["天天去","考试周去","没去过","去蹭空调"]],["我体测最怕？",["1000米","引体向上","仰卧起坐","都不怕"]],["我上课玩手机吗？",["全程玩","偶尔","认真听讲","睡觉"]],["我毕业想干啥？",["考研","工作","考公","还没想好"]]],
+"趣味真心话":[["看到前女友掉水里了，你觉得我会怎么做？",["立刻跳下去救","喊人帮忙","假装没看见","拍照发朋友圈"]],["对象和妈妈掉水里先救谁？",["先救妈妈","先救对象","一起救","我不会游泳"]],["我说「马上到」时人在哪？",["真在路上","刚出门","还在床上","刚洗头"]],["我手机里最见不得人的是？",["聊天记录","相册","浏览器记录","没啥见不得人"]],["前任发消息我会？",["秒回","已读不回","拉黑","截图给现任看"]],["我借钱给朋友吗？",["二话不说","看金额","找借口","我才是借钱的"]],["朋友的丑照我会？",["发朋友圈","存着当把柄","删掉","做成表情包"]],["我喝醉先给谁打电话？",["对象","兄弟闺蜜","爸妈","前任"]],["被表白但不喜欢怎么办？",["直接拒绝","发好人卡","装傻","躲着走"]],["我偷看过对象手机吗？",["看过","想看没敢","不看，信任","没有对象"]],["考试只剩5分钟大题没写？",["瞎编满","空着","抄旁边","只写个解"]],["捡到钱包怎么办？",["交警察","找失主","拿钱走人","看金额"]]],
+"灵魂拷问":[["你觉得我最在乎什么？",["钱","感情","面子","自由"]],["我最大的缺点？",["脾气差","懒","嘴硬","想太多"]],["我开心时啥样？",["话变多","请客","唱歌","看不出来"]],["我难过时？",["找人倾诉","一个人待着","暴饮暴食","打游戏发泄"]],["你觉得我靠谱吗？",["非常靠谱","大体靠谱","看事情","不靠谱"]],["我对朋友够义气吗？",["两肋插刀","力所能及","塑料","看交情"]],["我是恋爱脑吗？",["纯纯恋爱脑","有点","清醒得很","没谈过不知道"]],["我嘴硬心软吗？",["是","不是","嘴硬心也硬","心软嘴也软"]],["你觉得我会先结婚还是先暴富？",["先结婚","先暴富","同时","都不会"]],["我老了会是啥样？",["慈祥老人","倔老头老太","广场舞领队","游戏大爷大妈"]],["你觉得我最像哪种动物？",["狗","猫","猪","猴"]],["在你眼里我是？",["开心果","靠山","损友","谜一样的人"]]]
+};
+var FLAT=[];Object.keys(BANK).forEach(function(c){BANK[c].forEach(function(q){FLAT.push({cat:c,q:q[0],opts:q[1]})})});
+function enc(o){var s=JSON.stringify(o);var b=btoa(unescape(encodeURIComponent(s)));return b.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function dec(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return JSON.parse(decodeURIComponent(escape(atob(s))))}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+var app=document.getElementById('app');
+
+/* ---------- 答题模式 ---------- */
+function getQuiz(){
+  var m=(location.hash+location.search).match(/[#?&]q=([A-Za-z0-9\-_]+)/);
+  if(!m)return null;
+  try{var d=dec(m[1]);if(!d||!d.d||!d.d.length)return null;
+    var qs=d.d.map(function(it){
+      if(typeof it[0]==='number'){var b=FLAT[it[0]];return{q:b.q,opts:b.opts,a:it[1]}}
+      return{q:it[1],opts:it[2],a:it[3]};
+    });
+    return{name:d.n||'神秘人',qs:qs};
+  }catch(e){return null}
+}
+function titleOf(p){
+  if(p>=100)return'灵魂伴侣';
+  if(p>=90)return'心有灵犀';
+  if(p>=75)return'铁哥们好闺蜜';
+  if(p>=60)return'有点熟';
+  if(p>=40)return'塑料友谊';
+  if(p>=20)return'陌生人警告';
+  return'查无此人';
+}
+function renderAnswer(quiz){
+  var idx=0,picked=[],myName='';
+  app.innerHTML='<h1>默契大考验</h1><p class="sub">'+esc(quiz.name)+' 出了 '+quiz.qs.length+' 道题考你，看你有多了解 TA</p>'
+    +'<div class="card"><label>你叫什么？（出成绩单用）</label><input type="text" id="myname" placeholder="比如：小明" maxlength="12">'
+    +'<div class="mt"><button class="btn" id="start">开始答题</button></div>'
+    +'<p class="hint">答完出默契值和称号，截图发给 '+esc(quiz.name)+' 看看。</p></div>'
+    +'<button class="btn ghost" id="mine">我也要出题考朋友</button>';
+  document.getElementById('mine').onclick=function(){location.hash='';location.search='';renderCreate()};
+  document.getElementById('start').onclick=function(){
+    myName=document.getElementById('myname').value.trim()||'无名氏';step();
+  };
+  function step(){
+    if(idx>=quiz.qs.length)return result();
+    var q=quiz.qs[idx];
+    app.innerHTML='<h1 style="font-size:24px">'+esc(quiz.name)+' 的默契考验</h1>'
+      +'<div class="prog"><i style="width:'+(idx/quiz.qs.length*100)+'%"></i></div>'
+      +'<p class="sub" style="margin-bottom:0">第 '+(idx+1)+' / '+quiz.qs.length+' 题</p>'
+      +'<div class="qbig">'+esc(q.q)+'</div>'
+      +q.opts.map(function(o,i){return '<button class="ansopt" data-i="'+i+'">'+'ABCD'[i]+'. '+esc(o)+'</button>'}).join('');
+    app.querySelectorAll('.ansopt').forEach(function(b){b.onclick=function(){picked.push(+b.dataset.i);idx++;step()}});
+    window.scrollTo(0,0);
+  }
+  function result(){
+    var right=0;quiz.qs.forEach(function(q,i){if(picked[i]===q.a)right++});
+    var p=Math.round(right/quiz.qs.length*100),t=titleOf(p);
+    var rev=quiz.qs.map(function(q,i){
+      var ok=picked[i]===q.a;
+      return '<div class="rev">'+(i+1)+'. '+esc(q.q)+'<br>你选：'+esc(q.opts[picked[i]])+' '
+        +(ok?'<span class="ok">✓ 答对了</span>':'<span class="no">✗ TA 的答案是：'+esc(q.opts[q.a])+'</span>')+'</div>';
+    }).join('');
+    app.innerHTML='<h1 style="font-size:24px">成绩单</h1>'
+      +'<p class="sub" style="margin-bottom:0">'+esc(myName)+' 对 '+esc(quiz.name)+' 的了解程度</p>'
+      +'<div class="score">'+p+'分</div><div class="title2">「'+t+'」</div>'
+      +'<p class="sub">答对 '+right+' / '+quiz.qs.length+' 题</p>'
+      +'<button class="btn" id="copyres">复制成绩去炫耀</button>'
+      +'<button class="btn ghost" id="again">再答一次</button>'
+      +'<button class="btn ghost" id="mine2">我也要出题考朋友</button>'
+      +'<div class="card mt"><label>逐题回顾</label>'+rev+'</div>';
+    document.getElementById('copyres').onclick=function(){
+      copyText('我答了「'+quiz.name+'」的默契大考验，'+quiz.qs.length+'道题答对'+right+'道，默契值'+p+'分，称号「'+t+'」！你也来试试：'+location.href,this);
+    };
+    document.getElementById('again').onclick=function(){idx=0;picked=[];step()};
+    document.getElementById('mine2').onclick=function(){location.hash='';location.search='';renderCreate()};
+    window.scrollTo(0,0);
+  }
+}
+function copyText(txt,btn){
+  function done(){if(btn){var o=btn.textContent;btn.textContent='已复制 ✓';setTimeout(function(){btn.textContent=o},1600)}}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,function(){fallback()})}
+  else fallback();
+  function fallback(){var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done()}
+}
+
+/* ---------- 出题模式 ---------- */
+function renderCreate(){
+  var target=20,cat=Object.keys(BANK)[0],sel=[]; /* sel: {bank:idx|null,q,opts,a} */
+  app.innerHTML='<h1>默契大考验</h1><p class="sub">自己出题考考朋友，看谁最了解你 · 不用登录</p>'
+    +'<div class="card"><label>你叫什么？</label><input type="text" id="cname" placeholder="比如：重阳" maxlength="12">'
+    +'<label class="mt">选个题数</label><div class="tiers" id="tiers">'
+    +[20,30,40].map(function(n){return '<div class="tier'+(n===20?' on':'')+'" data-n="'+n+'"><b>'+n+'道</b><span>'+(n===20?'轻松版':n===30?'进阶版':'魔鬼版')+'</span></div>'}).join('')
+    +'</div><div class="prog"><i id="progbar" style="width:0%"></i></div>'
+    +'<div class="row2"><button class="btn ghost" id="randfill">随机凑满</button><button class="btn ghost" id="clearall">清空重选</button></div></div>'
+    +'<div class="card"><label>从题库点选（共 '+FLAT.length+' 道，点一下加入）</label><div class="chips" id="chips"></div><div id="banklist"></div></div>'
+    +'<div class="card"><label>自己写一道题</label><input type="text" id="cq" placeholder="题目，比如：我最喜欢什么食物？">'
+    +'<div class="row2 mt"><input type="text" id="co1" placeholder="选项A"><input type="text" id="co2" placeholder="选项B"></div>'
+    +'<div class="row2 mt"><input type="text" id="co3" placeholder="选项C（可空）"><input type="text" id="co4" placeholder="选项D（可空）"></div>'
+    +'<div class="mt"><button class="btn ghost" id="addcustom">+ 加入这道题</button></div></div>'
+    +'<div class="card" id="selcard"><label>已选题目（点选项标出你的正确答案，绿色为答案）</label><div id="sellist"><p class="hint">还没选题，从上面题库点选吧。</p></div></div>'
+    +'<div id="linkarea"></div>'
+    +'<div class="bar"><div class="in"><div class="cnt" id="cnt">已选 0/'+target+'</div><button class="btn" id="gen" disabled>生成答题链接</button></div></div>';
+  var chips=document.getElementById('chips');
+  Object.keys(BANK).forEach(function(c){
+    var el=document.createElement('div');el.className='chip'+(c===cat?' on':'');el.textContent=c;
+    el.onclick=function(){cat=c;chips.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x.textContent===c)});renderBank()};
+    chips.appendChild(el);
+  });
+  document.getElementById('tiers').querySelectorAll('.tier').forEach(function(el){
+    el.onclick=function(){target=+el.dataset.n;
+      document.querySelectorAll('.tier').forEach(function(x){x.classList.toggle('on',x===el)});refresh()};
+  });
+  function isSel(bankIdx){return sel.some(function(s){return s.bank===bankIdx})}
+  function renderBank(){
+    var html='';
+    FLAT.forEach(function(b,i){
+      if(b.cat!==cat)return;
+      html+='<div class="bq'+(isSel(i)?' sel':'')+'" data-i="'+i+'"><div class="box">'+(isSel(i)?'✓':'')+'</div><div>'+esc(b.q)+'<small>'+b.opts.map(esc).join(' / ')+'</small></div></div>';
+    });
+    var bl=document.getElementById('banklist');bl.innerHTML=html;
+    bl.querySelectorAll('.bq').forEach(function(el){el.onclick=function(){
+      var i=+el.dataset.i;
+      if(isSel(i)){sel=sel.filter(function(s){return s.bank!==i})}
+      else{
+        if(sel.length>=target){alert('已经选满 '+target+' 道了，先删掉一道或换个题数。');return}
+        sel.push({bank:i,q:FLAT[i].q,opts:FLAT[i].opts.slice(),a:-1});
+      }
+      renderBank();refresh();
+    }});
+  }
+  function refresh(){
+    document.getElementById('cnt').textContent='已选 '+sel.length+'/'+target;
+    document.getElementById('progbar').style.width=Math.min(100,sel.length/target*100)+'%';
+    var allAnswered=sel.length===target&&sel.every(function(s){return s.a>=0});
+    var gen=document.getElementById('gen');gen.disabled=!allAnswered;
+    gen.textContent=sel.length<target?('还差 '+(target-sel.length)+' 道题')
+      :(sel.some(function(s){return s.a<0})?'给每道题标出正确答案':'生成答题链接');
+    var sl=document.getElementById('sellist');
+    if(!sel.length){sl.innerHTML='<p class="hint">还没选题，从上面题库点选吧。</p>';return}
+    sl.innerHTML=sel.map(function(s,i){
+      return '<div class="sq"><span class="del" data-del="'+i+'">删除</span><div class="t">'+(i+1)+'. '+esc(s.q)+'</div><div class="opts">'
+        +s.opts.map(function(o,j){return '<span class="opt'+(s.a===j?' right':'')+'" data-q="'+i+'" data-o="'+j+'">'+esc(o)+'</span>'}).join('')
+        +'</div>'+(s.a<0?'<p class="hint">点一下你的正确答案</p>':'')+'</div>';
+    }).join('');
+    sl.querySelectorAll('.opt').forEach(function(el){el.onclick=function(){sel[+el.dataset.q].a=+el.dataset.o;refresh()}});
+    sl.querySelectorAll('[data-del]').forEach(function(el){el.onclick=function(){sel.splice(+el.dataset.del,1);renderBank();refresh()}});
+  }
+  document.getElementById('randfill').onclick=function(){
+    var pool=FLAT.map(function(b,i){return i}).filter(function(i){return !isSel(i)});
+    for(var i=pool.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=pool[i];pool[i]=pool[j];pool[j]=t}
+    while(sel.length<target&&pool.length){var i2=pool.pop();sel.push({bank:i2,q:FLAT[i2].q,opts:FLAT[i2].opts.slice(),a:-1})}
+    renderBank();refresh();
+    document.getElementById('selcard').scrollIntoView({behavior:'smooth'});
+  };
+  document.getElementById('clearall').onclick=function(){sel=[];document.getElementById('linkarea').innerHTML='';renderBank();refresh()};
+  document.getElementById('addcustom').onclick=function(){
+    var q=document.getElementById('cq').value.trim();
+    var opts=['co1','co2','co3','co4'].map(function(id){return document.getElementById(id).value.trim()}).filter(Boolean);
+    if(!q){alert('先写题目');return}
+    if(opts.length<2){alert('至少写两个选项');return}
+    if(sel.length>=target){alert('已经选满 '+target+' 道了');return}
+    sel.push({bank:null,q:q,opts:opts,a:-1});
+    ['cq','co1','co2','co3','co4'].forEach(function(id){document.getElementById(id).value=''});
+    refresh();document.getElementById('selcard').scrollIntoView({behavior:'smooth'});
+  };
+  document.getElementById('gen').onclick=function(){
+    var name=document.getElementById('cname').value.trim();
+    if(!name){alert('先填你的名字');document.getElementById('cname').focus();return}
+    var data={n:name,d:sel.map(function(s){return s.bank!==null?[s.bank,s.a]:['c',s.q,s.opts,s.a]})};
+    var link=location.origin+location.pathname+'#q='+enc(data);
+    var la=document.getElementById('linkarea');
+    la.innerHTML='<div class="card"><label>你的答题链接（发给朋友，点开直接答，不用登录）</label>'
+      +'<div class="linkbox">'+esc(link)+'</div>'
+      +'<div class="mt"><button class="btn" id="copylink">复制链接</button></div>'
+      +'<button class="btn ghost" id="copytxt">复制带文案的邀请</button>'
+      +'<button class="btn ghost" id="tryit">自己先试答一遍</button></div>';
+    document.getElementById('copylink').onclick=function(){copyText(link,this)};
+    document.getElementById('copytxt').onclick=function(){copyText('【默契大考验】'+name+'出了'+target+'道题考你，看你有多了解TA，点开直接答：'+link,this)};
+    document.getElementById('tryit').onclick=function(){window.open(link,'_blank')};
+    la.scrollIntoView({behavior:'smooth'});
+  };
+  renderBank();refresh();
+}
+
+var quiz=getQuiz();
+if(quiz)renderAnswer(quiz);else renderCreate();
+window.addEventListener('hashchange',function(){var q=getQuiz();if(q)renderAnswer(q)});
+</script>
+</body>
+</html>
