@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<!-- moqi-version: 2026122802 -->
+<!-- moqi-version: 2026122803 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>默契大考验 · 你有多了解我</title>
 <meta name="description" content="自己出题考考朋友，看谁最了解你。点开链接直接答题，不用登录。">
@@ -67,6 +67,12 @@ input::placeholder{color:#9d8fc4}
 .lbrow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lbrow .sc{font-weight:800;color:#ffb35c}
 .lbrow small{color:#b7a6e8}
+.ansopt.correct{border-color:#2fbf71;background:rgba(47,191,113,.28);font-weight:700}
+.ansopt.wrong{border-color:#ff4d6d;background:rgba(255,77,109,.28)}
+.ansopt.dim{opacity:.45}
+.ansopt:disabled{cursor:default}
+.tier b{font-size:18px}
+.tier span{font-size:11px}
 </style>
 </head>
 <body>
@@ -102,7 +108,26 @@ function kvPut(id,obj){return fetchT(KV+id,{method:'PUT',headers:{'Content-Type'
 function raCreate(obj){return fetchT(RA,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'moqi-quiz',data:obj})}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return j.id})}
 function raGet(oid){return fetchT(RA+'/'+oid).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return j.data})}
 function raPut(oid,obj){return fetchT(RA+'/'+oid,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'moqi-quiz',data:obj})}).then(function(r){if(!r.ok)throw 0;return true})}
-function mergeScores(a,b){var seen={},out=[];(a||[]).concat(b||[]).forEach(function(x){var k=x.k||(x.n+'|'+x.s+'|'+x.t);if(!seen[k]){seen[k]=1;out.push(x)}});out.sort(function(x,y){return y.s-x.s||x.t-y.t});return out}
+function mergeScores(a,b){
+  var byK={};
+  (a||[]).concat(b||[]).forEach(function(x){
+    var k=x.k||(x.n+'|'+x.s+'|'+x.t);
+    if(!byK[k]||(x.upd||0)>=(byK[k].upd||0))byK[k]=x;
+  });
+  var byName={};
+  Object.keys(byK).forEach(function(k){
+    var x=byK[k],nm=String(x.n||'').trim().toLowerCase();
+    var cur=byName[nm];
+    if(!cur||x.s>cur.s||(x.s===cur.s&&(x.dur==null?1e9:x.dur)<(cur.dur==null?1e9:cur.dur)))byName[nm]=x;
+  });
+  var out=Object.keys(byName).map(function(nm){return byName[nm]});
+  out.sort(function(x,y){
+    return y.s-x.s
+      ||((x.dur==null?1e9:x.dur)-(y.dur==null?1e9:y.dur))
+      ||x.t-y.t;
+  });
+  return out;
+}
 function loadBoard(id,oid){
   var jobs=[kvGet(id).then(function(d){return d.scores||[]},function(){return null})];
   if(oid)jobs.push(raGet(oid).then(function(d){return (d&&d.scores)||[]},function(){return null}));
@@ -114,7 +139,7 @@ function loadBoard(id,oid){
 }
 function submitScore(id,oid,entry,quizName){
   var jobs=[];
-  jobs.push(kvGet(id).catch(function(){return{name:quizName,scores:[]}}).then(function(d){
+  jobs.push(kvGet(id).then(function(d){
     d.scores=mergeScores(d.scores,[entry]);return kvPut(id,d);
   }));
   if(oid)jobs.push(raGet(oid).catch(function(){return{name:quizName,scores:[]}}).then(function(d){
@@ -124,28 +149,247 @@ function submitScore(id,oid,entry,quizName){
     .then(function(rs){if(rs.indexOf(true)<0)throw new Error('offline');return true});
 }
 function lbHTML(scores,myKey){
+  scores=mergeScores(scores,[]);
   if(!scores.length)return '<p class="hint">还没有人答，快把链接发给朋友吧。</p>';
   return scores.map(function(x,i){
     return '<div class="lbrow'+(i<3?' top':'')+'"><div class="rk">'+(i+1)+'</div><div class="nm">'+esc(x.n)
-      +(x.k===myKey?' <small>(你)</small>':'')+'<br><small>'+esc(x.tt||'')+' · 答对 '+x.r+'/'+x.total+'</small></div>'
-      +'<div class="sc">'+x.s+'分</div></div>';
+      +(x.k===myKey?' <small>(你)</small>':'')
+      +'<br><small>'+esc(x.tt||'')+' · 答对 '+x.r+'/'+x.total
+      +(x.dur!=null?' · 用时 '+fmtDur(x.dur):'')+'</small>'
+      +(x.msg?'<br><small>💬 '+esc(x.msg)+'</small>':'')
+      +'</div><div class="sc">'+x.s+'分</div></div>';
   }).join('');
 }
 function goCreate(){if(typeof boardTimer!=='undefined'&&boardTimer){clearInterval(boardTimer);boardTimer=null}try{history.replaceState(null,'',location.pathname)}catch(e){location.hash=''}renderCreate();window.scrollTo(0,0)}
 function randId(){var c='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789',s='';for(var i=0;i<10;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
 
 
+/* ---------- 分类雷达图 ---------- */
+function radarHTML(quiz,picked){
+  var cats={},order=[];
+  quiz.qs.forEach(function(q,i){
+    var c=q.cat||'其他';
+    if(!cats[c]){cats[c]={r:0,t:0};order.push(c)}
+    cats[c].t++;if(picked[i]===q.a)cats[c].r++;
+  });
+  var list=order.map(function(c){return '<div class="lbrow"><div class="nm">'+esc(c)+'</div><small>答对 '+cats[c].r+'/'+cats[c].t+'</small><div class="sc">'+Math.round(cats[c].r/cats[c].t*100)+'%</div></div>'}).join('');
+  if(order.length<3){
+    return '<p class="hint">这套题只有 '+order.length+' 个分类，画不了雷达图，看下面各分类答对率：</p>'+list;
+  }
+  var cx=150,cy=140,R=92,n=order.length;
+  function pt(i,f){var a=-Math.PI/2+i*2*Math.PI/n;return (cx+Math.cos(a)*R*f).toFixed(1)+','+(cy+Math.sin(a)*R*f).toFixed(1)}
+  var svg='<svg viewBox="0 0 300 285" style="width:100%;max-width:330px;display:block;margin:0 auto">';
+  [0.25,0.5,0.75,1].forEach(function(f){
+    svg+='<polygon points="'+order.map(function(_,i){return pt(i,f)}).join(' ')+'" fill="none" stroke="rgba(255,255,255,.22)"/>';
+  });
+  order.forEach(function(c,i){
+    var a=-Math.PI/2+i*2*Math.PI/n;
+    svg+='<line x1="'+cx+'" y1="'+cy+'" x2="'+(cx+Math.cos(a)*R)+'" y2="'+(cy+Math.sin(a)*R)+'" stroke="rgba(255,255,255,.22)"/>';
+    var lx=cx+Math.cos(a)*(R+24),ly=cy+Math.sin(a)*(R+18);
+    svg+='<text x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'" fill="#e6dcff" font-size="11" text-anchor="middle">'+esc(c)+'</text>';
+    svg+='<text x="'+lx.toFixed(1)+'" y="'+(ly+13).toFixed(1)+'" fill="#ffb35c" font-size="11" font-weight="bold" text-anchor="middle">'+Math.round(cats[c].r/cats[c].t*100)+'%</text>';
+  });
+  svg+='<polygon points="'+order.map(function(c,i){return pt(i,cats[c].r/cats[c].t)}).join(' ')+'" fill="rgba(255,93,143,.45)" stroke="#ff5d8f" stroke-width="2"/>';
+  order.forEach(function(c,i){
+    var a=-Math.PI/2+i*2*Math.PI/n,f=cats[c].r/cats[c].t;
+    svg+='<circle cx="'+(cx+Math.cos(a)*R*f).toFixed(1)+'" cy="'+(cy+Math.sin(a)*R*f).toFixed(1)+'" r="3.5" fill="#ffb35c"/>';
+  });
+  svg+='</svg>';
+  return svg+'<p class="hint" style="text-align:center">越靠外，说明这个分类越了解 TA。</p>'+list;
+}
+
+/* ---------- 二维码生成（内置，不依赖外部 CDN） ---------- */
+/* Byte 模式、纠错等级 M、版本 1-10。短链接约 75 字符用版本 5 即可；
+   超长链接返回 null，海报改印链接文字。 */
+var QR_M=[
+ null,
+ {total:26,ec:10,blocks:[[1,16]],align:[],rem:0},
+ {total:44,ec:16,blocks:[[1,28]],align:[6,18],rem:7},
+ {total:70,ec:26,blocks:[[1,44]],align:[6,22],rem:7},
+ {total:100,ec:18,blocks:[[2,32]],align:[6,26],rem:7},
+ {total:134,ec:24,blocks:[[2,43]],align:[6,30],rem:7},
+ {total:172,ec:16,blocks:[[4,27]],align:[6,34],rem:7},
+ {total:196,ec:18,blocks:[[4,31]],align:[6,22,38],rem:0},
+ {total:242,ec:22,blocks:[[2,38],[2,39]],align:[6,24,42],rem:0},
+ {total:292,ec:22,blocks:[[3,36],[2,37]],align:[6,26,46],rem:0},
+ {total:346,ec:26,blocks:[[4,43],[1,44]],align:[6,28,50],rem:0}
+];
+var GF_EXP=[],GF_LOG=[];
+(function(){var x=1;for(var i=0;i<255;i++){GF_EXP[i]=x;GF_LOG[x]=i;x<<=1;if(x&0x100)x^=0x11d}for(var j=255;j<512;j++)GF_EXP[j]=GF_EXP[j-255]})();
+function gfMul(a,b){return (a&&b)?GF_EXP[GF_LOG[a]+GF_LOG[b]]:0}
+function rsGen(n){var p=[1];for(var i=0;i<n;i++){var q=[1,GF_EXP[i]],r=[];for(var j=0;j<p.length+q.length-1;j++)r[j]=0;
+  for(var a=0;a<p.length;a++)for(var b=0;b<q.length;b++)r[a+b]^=gfMul(p[a],q[b]);p=r}return p}
+function rsEC(data,ecLen){
+  var gen=rsGen(ecLen),res=data.concat(new Array(ecLen).fill(0));
+  for(var i=0;i<data.length;i++){var coef=res[i];if(coef)for(var j=0;j<gen.length;j++)res[i+j]^=gfMul(gen[j],coef)}
+  return res.slice(data.length);
+}
+function qrMatrix(text){
+  var bytes=[];var utf=unescape(encodeURIComponent(text));
+  for(var i=0;i<utf.length;i++)bytes.push(utf.charCodeAt(i));
+  var ver=0,dataCap=0;
+  for(var v=1;v<=10;v++){
+    var cap=QR_M[v].blocks.reduce(function(s,b){return s+b[0]*b[1]},0);
+    var need=4+(v<10?8:16)+bytes.length*8;
+    if(need<=cap*8){ver=v;dataCap=cap;break}
+  }
+  if(!ver)return null;
+  var bits=[];
+  function push(val,len){for(var i=len-1;i>=0;i--)bits.push((val>>i)&1)}
+  push(4,4);push(bytes.length,ver<10?8:16);
+  bytes.forEach(function(b){push(b,8)});
+  var capBits=dataCap*8;
+  for(var t=0;t<4&&bits.length<capBits;t++)bits.push(0);
+  while(bits.length%8)bits.push(0);
+  var pads=[0xec,0x11],pi=0;
+  while(bits.length<capBits){push(pads[pi++%2],8)}
+  var data=[];for(var k=0;k<bits.length;k+=8){var byte=0;for(var m=0;m<8;m++)byte=(byte<<1)|bits[k+m];data.push(byte)}
+  /* 分块 + 纠错 + 交织 */
+  var spec=QR_M[ver],blocks=[],pos=0;
+  spec.blocks.forEach(function(g){for(var i=0;i<g[0];i++){var d=data.slice(pos,pos+g[1]);pos+=g[1];blocks.push({d:d,e:rsEC(d,spec.ec)})}});
+  var final=[];
+  var maxD=Math.max.apply(null,blocks.map(function(b){return b.d.length}));
+  for(var i2=0;i2<maxD;i2++)blocks.forEach(function(b){if(i2<b.d.length)final.push(b.d[i2])});
+  for(var i3=0;i3<spec.ec;i3++)blocks.forEach(function(b){final.push(b.e[i3])});
+  var fbits=[];final.forEach(function(b){for(var i=7;i>=0;i--)fbits.push((b>>i)&1)});
+  for(var r=0;r<spec.rem;r++)fbits.push(0);
+  /* 画模块 */
+  var size=ver*4+17,mod=[],fn=[];
+  for(var y=0;y<size;y++){mod.push(new Array(size).fill(0));fn.push(new Array(size).fill(false))}
+  function set(x,y,v){if(x>=0&&x<size&&y>=0&&y<size){mod[y][x]=v;fn[y][x]=true}}
+  function finder(x0,y0){
+    for(var dy=-1;dy<=7;dy++)for(var dx=-1;dx<=7;dx++){
+      var x=x0+dx,y=y0+dy;if(x<0||x>=size||y<0||y>=size)continue;
+      var v=(dx>=0&&dx<=6&&(dy===0||dy===6))||(dy>=0&&dy<=6&&(dx===0||dx===6))||(dx>=2&&dx<=4&&dy>=2&&dy<=4)?1:0;
+      set(x,y,v);
+    }
+  }
+  finder(0,0);finder(size-7,0);finder(0,size-7);
+  for(var i4=8;i4<size-8;i4++){set(i4,6,i4%2?0:1);set(6,i4,i4%2?0:1)}
+  var al=spec.align;
+  al.forEach(function(cy){al.forEach(function(cx){
+    if((cx===al[0]&&cy===al[0])||(cx===al[0]&&cy===al[al.length-1])||(cx===al[al.length-1]&&cy===al[0]))return;
+    for(var dy=-2;dy<=2;dy++)for(var dx=-2;dx<=2;dx++)
+      set(cx+dx,cy+dy,(Math.max(Math.abs(dx),Math.abs(dy))!==1)?1:0);
+  })});
+  /* 预留格式信息区 */
+  for(var i5=0;i5<9;i5++){if(!fn[8][i5])set(i5,8,0);if(!fn[i5][8])set(8,i5,0)}
+  for(var i6=0;i6<8;i6++){set(size-1-i6,8,0);set(8,size-1-i6,0)}
+  set(8,size-8,1); /* dark module */
+  if(ver>=7){
+    var vinfo=ver;var rem2=ver;
+    for(var i7=0;i7<12;i7++)rem2=(rem2<<1)^(((rem2>>11)&1)?0x1f25:0);
+    var vbits=(ver<<12)|(rem2&0xfff);
+    for(var i8=0;i8<18;i8++){var bit=(vbits>>i8)&1;
+      set(Math.floor(i8/3),size-11+(i8%3),bit);
+      set(size-11+(i8%3),Math.floor(i8/3),bit);
+    }
+  }
+  /* 数据 zigzag + 掩码 0（(x+y)%2==0 翻转） */
+  var bi=0;
+  for(var right=size-1;right>=1;right-=2){
+    if(right===6)right=5;
+    for(var vert=0;vert<size;vert++){
+      for(var j=0;j<2;j++){
+        var x=right-j;
+        var upward=((right+1)&2)===0;
+        var y=upward?size-1-vert:vert;
+        if(!fn[y][x]){
+          var bit=bi<fbits.length?fbits[bi++]:0;
+          if((x+y)%2===0)bit^=1;
+          mod[y][x]=bit;
+        }
+      }
+    }
+  }
+  /* 格式信息：纠错 M=00，掩码 0 */
+  var fdata=(0<<3)|0,fd=fdata;
+  for(var i9=0;i9<10;i9++)fd=(fd<<1)^(((fd>>9)&1)?0x537:0);
+  var fbits2=((fdata<<10)|(fd&0x3ff))^0x5412;
+  function fbit(i){return (fbits2>>i)&1}
+  for(var i10=0;i10<=5;i10++)mod[i10][8]=fbit(i10);
+  mod[7][8]=fbit(6);mod[8][8]=fbit(7);mod[8][7]=fbit(8);
+  for(var i11=9;i11<15;i11++)mod[8][14-i11]=fbit(i11);
+  for(var i12=0;i12<8;i12++)mod[8][size-1-i12]=fbit(i12);
+  for(var i13=8;i13<15;i13++)mod[size-15+i13][8]=fbit(i13);
+  mod[size-8][8]=1;
+  return mod;
+}
+
+/* ---------- 成绩海报 ---------- */
+function drawPoster(canvas,o){
+  var W=750,H=1200;canvas.width=W;canvas.height=H;
+  var ctx=canvas.getContext('2d');
+  var g=ctx.createLinearGradient(0,0,W,H);
+  g.addColorStop(0,'#1b1035');g.addColorStop(.55,'#3b1454');g.addColorStop(1,'#5c1a4d');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.textAlign='center';
+  ctx.fillStyle='#d9c8ff';ctx.font='30px sans-serif';
+  ctx.fillText('默 契 大 考 验',W/2,86);
+  ctx.fillStyle='#fff';ctx.font='bold 40px sans-serif';
+  ctx.fillText(o.myName+' 对 '+o.quizName+' 的了解',W/2,158);
+  var sg=ctx.createLinearGradient(150,0,600,0);
+  sg.addColorStop(0,'#ff5d8f');sg.addColorStop(1,'#ffb35c');
+  ctx.fillStyle=sg;ctx.font='bold 210px sans-serif';
+  ctx.fillText(o.score+'分',W/2,400);
+  ctx.fillStyle='#fff';ctx.font='bold 56px sans-serif';
+  ctx.fillText('「'+o.title+'」',W/2,492);
+  ctx.fillStyle='#e6dcff';ctx.font='32px sans-serif';
+  ctx.fillText('答对 '+o.right+' / '+o.total+' 题'+(o.bestStreak>1?' · 最高连对 '+o.bestStreak+' 题 🔥':''),W/2,556);
+  if(o.rank)ctx.fillText('目前排行榜第 '+o.rank+' 名',W/2,610);
+  var qr=null;try{qr=qrMatrix(o.link)}catch(e){}
+  if(qr){
+    var n=qr.length,box=330,cell=box/n,x0=(W-box)/2,y0=668;
+    ctx.fillStyle='#fff';
+    ctx.beginPath();
+    if(ctx.roundRect)ctx.roundRect(x0-22,y0-22,box+44,box+44,24);else ctx.rect(x0-22,y0-22,box+44,box+44);
+    ctx.fill();
+    ctx.fillStyle='#1b1035';
+    for(var y=0;y<n;y++)for(var x=0;x<n;x++)if(qr[y][x])ctx.fillRect(x0+x*cell,y0+y*cell,Math.ceil(cell),Math.ceil(cell));
+    ctx.fillStyle='#d9c8ff';ctx.font='30px sans-serif';
+    ctx.fillText('扫码来答，看你有多了解 '+o.quizName,W/2,y0+box+76);
+  }else{
+    ctx.fillStyle='#d9c8ff';ctx.font='28px sans-serif';
+    ctx.fillText('点开链接来答，看你有多了解 '+o.quizName,W/2,760);
+    ctx.font='21px sans-serif';ctx.fillStyle='#ffd9e6';
+    var link=o.link,lines=[];
+    while(link.length>42){lines.push(link.slice(0,42));link=link.slice(42)}
+    lines.push(link);
+    lines.slice(0,6).forEach(function(l,i){ctx.fillText(l,W/2,820+i*34)});
+  }
+  ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='24px sans-serif';
+  ctx.fillText('不用登录 · 点开直接答 · 也能自己出题',W/2,H-42);
+  return !!qr;
+}
+function fmtDur(sec){
+  if(sec==null||isNaN(sec))return '';
+  sec=Math.round(sec);
+  return sec<60?sec+'秒':Math.floor(sec/60)+'分'+(sec%60)+'秒';
+}
+function cleanMsg(s){
+  return String(s||'').replace(/<script[\s\S]*?<\/script>/gi,'').replace(/<[^>]*>/g,'').replace(/[<>]/g,'').trim().slice(0,40);
+}
+
 /* ---------- 答题模式 ---------- */
+function quizFromData(d,shortCode){
+  if(!d||!d.d||!d.d.length)return null;
+  var qs=d.d.map(function(it){
+    if(typeof it[0]==='number'){var b=FLAT[it[0]];return{q:b.q,opts:b.opts,a:it[1],cat:b.cat}}
+    return{q:it[1],opts:it[2],a:it[3],cat:it[4]||'自定义'};
+  });
+  return{name:d.n||'神秘人',qs:qs,id:d.i||shortCode||null,oid:d.o||null,short:shortCode||null};
+}
 function getQuiz(){
   var m=(location.hash+location.search).match(/[#?&]q=([A-Za-z0-9\-_]+)/);
   if(!m)return null;
-  try{var d=dec(m[1]);if(!d||!d.d||!d.d.length)return null;
-    var qs=d.d.map(function(it){
-      if(typeof it[0]==='number'){var b=FLAT[it[0]];return{q:b.q,opts:b.opts,a:it[1]}}
-      return{q:it[1],opts:it[2],a:it[3]};
-    });
-    return{name:d.n||'神秘人',qs:qs,id:d.i||null,oid:d.o||null};
-  }catch(e){return null}
+  try{return quizFromData(dec(m[1]))}catch(e){return null}
+}
+function getShort(){
+  var m=(location.hash+location.search).match(/[#?&]s=([A-Za-z0-9]{4,10})/);
+  return m?m[1]:null;
+}
+function isTry(){
+  return /[#?&]try=1/.test(location.hash+location.search);
 }
 function titleOf(p){
   if(p>=100)return'灵魂伴侣';
@@ -156,15 +400,36 @@ function titleOf(p){
   if(p>=20)return'陌生人警告';
   return'查无此人';
 }
+function quizKey(quiz){
+  if(quiz.id)return 'id-'+quiz.id;
+  var s=quiz.name+quiz.qs.map(function(q){return q.q}).join('|'),h=0;
+  for(var i=0;i<s.length;i++)h=((h<<5)-h+s.charCodeAt(i))|0;
+  return 'h'+h;
+}
+function isMine(quiz){
+  if(!quiz.id)return false;
+  try{return JSON.parse(localStorage.getItem('moqi-mine')||'[]').some(function(m){return m.i===quiz.id})}catch(e){return false}
+}
 function renderAnswer(quiz){
-  var idx=0,picked=[],myName='';
+  var idx=0,picked=[],myName='',streak=0,bestStreak=0,startAt=0,practice=false;
+  var key=quizKey(quiz),done=null;
+  try{done=JSON.parse(localStorage.getItem('moqi-done-'+key)||'null')}catch(e){}
+  var mine=isMine(quiz);
+  practice=isTry()||mine;
+  var base=location.origin+location.pathname;
+  var answerLink=quiz.short?base+'#s='+quiz.short:location.href.replace(/([#?&])try=1&?/,'$1').replace(/[?&]$/,'');
   app.innerHTML='<h1>默契大考验</h1><p class="sub">'+esc(quiz.name)+' 出了 '+quiz.qs.length+' 道题考你，看你有多了解 TA</p>'
+    +(done&&!practice
+      ?'<div class="card"><label>你已经答过这套题了</label>'
+       +'<p class="hint" style="margin:0">上次成绩 '+done.s+'分（答对 '+done.r+'/'+done.total+'）。同一套题只记第一次正式成绩，再答是练习，不重复计分，也不会刷排行榜。</p></div>'
+      :'')
+    +(mine?'<div class="card"><p class="hint" style="margin:0">这是你自己出的题，试答不计分，不会进排行榜。</p></div>':'')
     +'<div class="card"><label>你叫什么？（出成绩单用）</label><input type="text" id="myname" placeholder="比如：李嘉图" maxlength="12">'
-    +'<div class="mt"><button class="btn" id="start">开始答题</button></div>'
-    +'<p class="hint">答完出默契值和称号，成绩会自动同步到排行榜。</p></div>'
+    +'<div class="mt"><button class="btn" id="start">'+(done&&!practice?'练习答题（不计分）':'开始答题')+'</button></div>'
+    +'<p class="hint">每题选完立刻揭晓对错，连对有火焰连击。答完出默契值、称号、分类雷达图和成绩海报。</p></div>'
     +(quiz.id
       ?'<button class="btn" id="seeboard">🏆 看排行榜 · 谁答了</button>'
-       +'<p class="hint" style="text-align:center">不用先答题，点开就能看谁答了、多少分。出题人打开这个答题链接也能看，不用等朋友回发。</p>'
+       +'<p class="hint" style="text-align:center">不用先答题，点开就能看谁答了、多少分、用时多少。出题人打开这个答题链接也能看，不用等朋友回发。</p>'
       :'<div class="card"><p class="hint" style="margin:0">这套题是旧链接，没有同步排行榜。重新出题生成新链接后，打开答题链接就能看谁答了。</p></div>')
     +'<button class="btn ghost" id="mine">✏️ 我也去出题</button>'
     +'<p class="hint" style="text-align:center">不用等别人发链接，点这里就能自己出题考朋友。</p>';
@@ -173,20 +438,46 @@ function renderAnswer(quiz){
   };
   document.getElementById('mine').onclick=goCreate;
   document.getElementById('start').onclick=function(){
-    myName=document.getElementById('myname').value.trim()||'无名氏';step();
+    myName=document.getElementById('myname').value.trim()||'无名氏';
+    if(done&&!practice)practice=true;
+    idx=0;picked=[];streak=0;bestStreak=0;startAt=Date.now();step();
   };
   function step(){
     if(idx>=quiz.qs.length)return result();
-    var q=quiz.qs[idx];
+    var q=quiz.qs[idx],locked=false,timer=null;
     app.innerHTML='<h1 style="font-size:24px">'+esc(quiz.name)+' 的默契考验</h1>'
       +'<div class="prog"><i style="width:'+(idx/quiz.qs.length*100)+'%"></i></div>'
-      +'<p class="sub" style="margin-bottom:0">第 '+(idx+1)+' / '+quiz.qs.length+' 题</p>'
+      +'<p class="sub" style="margin-bottom:0">第 '+(idx+1)+' / '+quiz.qs.length+' 题'
+      +(streak>=2?' &nbsp;🔥 连对 '+streak+' 题':'')
+      +(practice?' &nbsp;· 练习模式':'')+'</p>'
       +'<div class="qbig">'+esc(q.q)+'</div>'
-      +q.opts.map(function(o,i){return '<button class="ansopt" data-i="'+i+'">'+'ABCD'[i]+'. '+esc(o)+'</button>'}).join('');
-    app.querySelectorAll('.ansopt').forEach(function(b){b.onclick=function(){picked.push(+b.dataset.i);idx++;step()}});
+      +q.opts.map(function(o,i){return '<button class="ansopt" data-i="'+i+'">'+'ABCD'[i]+'. '+esc(o)+'</button>'}).join('')
+      +'<div id="reveal"></div>';
+    function goNext(){if(timer)clearTimeout(timer);idx++;step()}
+    app.querySelectorAll('.ansopt').forEach(function(b){b.onclick=function(){
+      if(locked)return;locked=true;
+      var pick=+b.dataset.i;picked.push(pick);
+      var ok=pick===q.a;
+      if(ok){streak++;bestStreak=Math.max(bestStreak,streak)}else streak=0;
+      app.querySelectorAll('.ansopt').forEach(function(x){
+        x.disabled=true;
+        if(+x.dataset.i===q.a)x.classList.add('correct');
+        else if(+x.dataset.i===pick)x.classList.add('wrong');
+        else x.classList.add('dim');
+      });
+      var last=idx===quiz.qs.length-1;
+      document.getElementById('reveal').innerHTML='<div class="card" style="text-align:center">'
+        +'<div style="font-size:20px;font-weight:700">'+(ok?'✓ 答对了！':'✗ 答错了')+'</div>'
+        +'<p class="hint">'+(ok?'你真了解 '+esc(quiz.name):esc(quiz.name)+' 的答案是「'+esc(q.opts[q.a])+'」')
+        +(streak>=2?' &nbsp;🔥 连对 '+streak+' 题':'')+'</p>'
+        +'<button class="btn" id="nextq">'+(last?'看成绩单':'下一题')+'</button></div>';
+      document.getElementById('nextq').onclick=goNext;
+      timer=setTimeout(goNext,1600);
+    }});
     window.scrollTo(0,0);
   }
   function result(){
+    var dur=Math.max(1,Math.round((Date.now()-startAt)/1000));
     var right=0;quiz.qs.forEach(function(q,i){if(picked[i]===q.a)right++});
     var p=Math.round(right/quiz.qs.length*100),t=titleOf(p);
     var rev=quiz.qs.map(function(q,i){
@@ -197,71 +488,302 @@ function renderAnswer(quiz){
     app.innerHTML='<h1 style="font-size:24px">成绩单</h1>'
       +'<p class="sub" style="margin-bottom:0">'+esc(myName)+' 对 '+esc(quiz.name)+' 的了解程度</p>'
       +'<div class="score">'+p+'分</div><div class="title2">「'+t+'」</div>'
-      +'<p class="sub">答对 '+right+' / '+quiz.qs.length+' 题</p>'
+      +'<p class="sub">答对 '+right+' / '+quiz.qs.length+' 题 · 用时 '+fmtDur(dur)
+      +(bestStreak>1?' · 最高连对 '+bestStreak+' 题 🔥':'')
+      +(practice?' · 练习模式不计分':'')+'</p>'
+      +'<div class="card"><label>分类雷达图 · 哪类最了解 TA</label>'+radarHTML(quiz,picked)+'</div>'
+      +'<div class="card"><label>成绩海报（长按图片保存，发朋友圈）</label>'
+      +'<img id="poster" alt="成绩海报" style="width:100%;border-radius:14px;display:block">'
+      +'<canvas id="postercv" class="hide"></canvas>'
+      +'<div class="mt"><button class="btn ghost" id="dlposter">下载海报图片</button></div>'
+      +'<p class="hint">海报带答题链接二维码，朋友扫码就能来答。</p></div>'
+      +(quiz.id&&!practice
+        ?'<div class="card"><label>给 '+esc(quiz.name)+' 留一句话（可选）</label>'
+         +'<input type="text" id="msg" placeholder="比如：这题我真没想到" maxlength="40">'
+         +'<div class="mt"><button class="btn ghost" id="sendmsg">加上留言</button></div>'
+         +'<p class="hint" id="msghint">留言会显示在排行榜你的名字下面，最多 40 字。</p></div>'
+        :'')
       +'<button class="btn" id="copyres">复制成绩去炫耀</button>'
       +'<button class="btn" id="mine2">✏️ 我也去出题</button>'
       +'<p class="hint" style="text-align:center">自己出题考考朋友，看谁最了解你，不用等别人发链接。</p>'
-      +'<button class="btn ghost" id="again">再答一次</button>'
+      +'<button class="btn ghost" id="again">再答一次（练习）</button>'
       +'<div class="card mt"><label>逐题回顾</label>'+rev+'</div>'
       +'<button class="btn" id="mine3">✏️ 我也去出题，考考朋友</button>';
-    document.getElementById('copyres').onclick=function(){
-      copyText('我答了「'+quiz.name+'」的默契大考验，'+quiz.qs.length+'道题答对'+right+'道，默契值'+p+'分，称号「'+t+'」！你也来试试：'+location.href,this);
+    var posterData={myName:myName,quizName:quiz.name,score:p,title:t,right:right,total:quiz.qs.length,bestStreak:bestStreak,rank:null,link:answerLink};
+    function paintPoster(){
+      var cv=document.getElementById('postercv');if(!cv)return;
+      drawPoster(cv,posterData);
+      document.getElementById('poster').src=cv.toDataURL('image/png');
+    }
+    paintPoster();
+    document.getElementById('dlposter').onclick=function(){
+      var a=document.createElement('a');
+      a.href=document.getElementById('poster').src;
+      a.download='默契大考验-'+p+'分.png';
+      document.body.appendChild(a);a.click();document.body.removeChild(a);
     };
-    if(quiz.id){
-      var entry={n:myName,s:p,r:right,total:quiz.qs.length,t:Date.now(),k:randId()+Date.now()};
+    document.getElementById('copyres').onclick=function(){
+      copyText('我答了「'+quiz.name+'」的默契大考验，'+quiz.qs.length+'道题答对'+right+'道，默契值'+p+'分，称号「'+t+'」！你也来试试：'+answerLink,this);
+    };
+    if(quiz.id&&!practice){
+      var entry={n:myName,s:p,r:right,total:quiz.qs.length,t:Date.now(),k:randId()+Date.now(),dur:dur,tt:t};
+      try{localStorage.setItem('moqi-done-'+key,JSON.stringify({s:p,r:right,total:quiz.qs.length,t:entry.t}))}catch(e){}
       var lb=document.createElement('div');lb.className='card mt';
       lb.innerHTML='<label>排行榜（成绩同步中…）</label><div id="lblist"><p class="hint">正在把你的成绩发给 '+esc(quiz.name)+' …</p></div>';
       app.appendChild(lb);
-      submitScore(quiz.id,quiz.oid,entry,quiz.name).then(function(){
-        return loadBoard(quiz.id,quiz.oid);
-      }).then(function(scores){
-        lb.innerHTML='<label>排行榜 · 谁最了解 '+esc(quiz.name)+'</label>'+lbHTML(scores,entry.k)
-          +'<p class="hint">你的成绩已同步，'+esc(quiz.name)+' 打开答题链接点「看排行榜」就能看到，不用你回发链接。</p>';
-      }).catch(function(){
+      function syncAndShow(){
+        return submitScore(quiz.id,quiz.oid,entry,quiz.name).then(function(){
+          return loadBoard(quiz.id,quiz.oid);
+        }).then(function(scores){
+          var merged=mergeScores(scores,[entry]);
+          var rank=0;merged.forEach(function(x,i){if(x.k===entry.k)rank=i+1});
+          if(rank&&posterData.rank!==rank){posterData.rank=rank;paintPoster()}
+          lb.innerHTML='<label>排行榜 · 谁最了解 '+esc(quiz.name)+'</label>'+lbHTML(merged,entry.k)
+            +'<p class="hint">同分用时短的排前面。你的成绩已同步，'+esc(quiz.name)+' 打开答题链接点「看排行榜」就能看到，不用你回发链接。</p>';
+          return true;
+        });
+      }
+      syncAndShow().catch(function(){
         lb.innerHTML='<label>排行榜</label><p class="hint">成绩同步失败（网络问题），可以截图或复制成绩发给 '+esc(quiz.name)+'。</p>';
       });
+      document.getElementById('sendmsg').onclick=function(){
+        var msg=cleanMsg(document.getElementById('msg').value);
+        if(!msg){document.getElementById('msghint').textContent='先写一句话再点加上留言。';return}
+        entry.msg=msg;entry.upd=Date.now();
+        var btn=this;btn.disabled=true;btn.textContent='发送中…';
+        syncAndShow().then(function(){
+          btn.textContent='留言已加上 ✓';
+          document.getElementById('msghint').textContent='留言已显示在排行榜你的名字下面。';
+        }).catch(function(){
+          btn.disabled=false;btn.textContent='加上留言';
+          document.getElementById('msghint').textContent='留言发送失败，检查网络再试。';
+        });
+      };
     }
-    document.getElementById('again').onclick=function(){idx=0;picked=[];step()};
+    document.getElementById('again').onclick=function(){
+      practice=true;idx=0;picked=[];streak=0;bestStreak=0;startAt=Date.now();step();
+    };
     document.getElementById('mine2').onclick=goCreate;
     document.getElementById('mine3').onclick=goCreate;
     window.scrollTo(0,0);
   }
 }
+
 function copyText(txt,btn){
   function done(){if(btn){var o=btn.textContent;btn.textContent='已复制 ✓';setTimeout(function(){btn.textContent=o},1600)}}
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,function(){fallback()})}
   else fallback();
   function fallback(){var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done()}
 }
-
 /* ---------- 出题模式 ---------- */
+var TEMPLATES=[
+ {name:'💕 情侣版',cats:['恋爱经历','趣味真心话','性格','灵魂拷问'],custom:[]},
+ {name:'🏠 室友版',cats:['生活习惯','校园日常','糗事','食物喜好'],custom:[]},
+ {name:'👯 闺蜜/朋友版',cats:['食物喜好','爱好','性格','趣味真心话'],custom:[]},
+ {name:'🎆 跨年版',cats:['梦想','爱好','趣味真心话','灵魂拷问'],custom:[
+   ['今年跨年我想怎么过？',['和朋友聚会','和对象过','在家睡觉','看跨年晚会']],
+   ['我明年最大的愿望？',['暴富','脱单','上岸','身体健康']],
+   ['今年我最难忘的事？',['旅行','恋爱','考试','认识新朋友']]
+ ]}
+];
+function shuffleArr(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
 function renderCreate(){
-  var target=20,cat=Object.keys(BANK)[0],sel=[]; /* sel: {bank:idx|null,q,opts,a} */
+  var target=10,cat=Object.keys(BANK)[0],sel=[],mode='quick',cardIdx=0;
+  /* sel: {bank:idx|null,q,opts,a,cat} */
   app.innerHTML='<h1>默契大考验</h1><p class="sub">自己出题考考朋友，看谁最了解你 · 不用登录</p>'
     +'<div class="card"><label>🏆 看谁答了多少分</label>'
-    +'<input type="text" id="pastelink" placeholder="把答题链接粘贴到这里">'
+    +'<input type="text" id="pastelink" placeholder="把答题链接（短链接也行）粘贴到这里">'
     +'<div class="mt"><button class="btn" id="pastego">查看排行榜</button></div>'
     +'<p class="hint">出过题、换了手机也行：粘贴你发给朋友的答题链接，就能看谁答了、多少分，不用等对方回发。</p></div>'
     +'<div class="card"><label>你叫什么？</label><input type="text" id="cname" placeholder="比如：李嘉图" maxlength="12">'
     +'<label class="mt">选个题数</label><div class="tiers" id="tiers">'
-    +[20,30,40].map(function(n){return '<div class="tier'+(n===20?' on':'')+'" data-n="'+n+'"><b>'+n+'道</b><span>'+(n===20?'轻松版':n===30?'进阶版':'魔鬼版')+'</span></div>'}).join('')
+    +[10,20,30,40].map(function(n){return '<div class="tier'+(n===10?' on':'')+'" data-n="'+n+'"><b>'+n+'道</b><span>'+(n===10?'快速版·推荐':n===20?'轻松版':n===30?'进阶版':'魔鬼版')+'</span></div>'}).join('')
     +'</div><div class="prog"><i id="progbar" style="width:0%"></i></div>'
-    +'<div class="row2"><button class="btn ghost" id="randfill">随机凑满</button><button class="btn ghost" id="clearall">清空重选</button></div></div>'
-    +'<div class="card"><label>从题库点选（共 '+FLAT.length+' 道，点一下加入）</label><div class="chips" id="chips"></div><div id="banklist"></div></div>'
+    +'<label>一键模板（点一下自动配题）</label><div class="row2" id="tpls">'
+    +TEMPLATES.map(function(t,i){return '<button class="btn ghost" data-tpl="'+i+'" style="margin-bottom:10px">'+t.name+'</button>'}).join('')
+    +'</div>'
+    +'<label>出题方式</label><div class="row2">'
+    +'<button class="btn" id="modequick">⚡ 快速出题</button>'
+    +'<button class="btn ghost" id="modelist">📋 列表选题目</button></div>'
+    +'<p class="hint" id="modehint">快速出题：一题一卡，点你的答案自动下一题，不喜欢点「换一换」，也能自己打字写题。</p></div>'
+    +'<div id="quickarea"></div>'
+    +'<div id="listarea" class="hide">'
+    +'<div class="card"><label>从题库点选（共 '+FLAT.length+' 道，点一下加入）</label><div class="chips" id="chips"></div><div id="banklist"></div>'
+    +'<div class="row2 mt"><button class="btn ghost" id="randfill">随机凑满</button><button class="btn ghost" id="clearall">清空重选</button></div></div>'
     +'<div class="card"><label>自己写一道题</label><input type="text" id="cq" placeholder="题目，比如：我最喜欢什么食物？">'
     +'<div class="row2 mt"><input type="text" id="co1" placeholder="选项A"><input type="text" id="co2" placeholder="选项B"></div>'
     +'<div class="row2 mt"><input type="text" id="co3" placeholder="选项C（可空）"><input type="text" id="co4" placeholder="选项D（可空）"></div>'
-    +'<div class="mt"><button class="btn ghost" id="addcustom">+ 加入这道题</button></div></div>'
+    +'<div class="mt"><button class="btn ghost" id="addcustom">+ 加入这道题</button></div>'
+    +'<p class="hint">加入后在下面已选题目里点选项标正确答案。</p></div>'
     +'<div class="card" id="selcard"><label>已选题目（点选项标出你的正确答案，绿色为答案）</label><div id="sellist"><p class="hint">还没选题，从上面题库点选吧。</p></div></div>'
+    +'</div>'
     +'<div id="linkarea"></div><div id="myquizzes"></div>'
     +'<div class="bar"><div class="in"><div class="cnt" id="cnt">已选 0/'+target+'</div><button class="btn" id="gen" disabled>生成答题链接</button></div></div>';
   document.getElementById('pastego').onclick=function(){
     var v=document.getElementById('pastelink').value.trim();
     if(!v){alert('先粘贴答题链接');return}
     var b=parseBoardLink(v);
-    if(!b){alert('没认出这个链接。粘贴完整的答题链接（带 #q= 的那串）再试；旧链接没有同步排行榜，需要重新出题生成新链接。');return}
+    if(!b){alert('没认出这个链接。粘贴完整的答题链接再试；旧链接没有同步排行榜，需要重新出题生成新链接。');return}
+    if(b.short){
+      var btn=this;btn.disabled=true;btn.textContent='加载中…';
+      loadShortQuiz(b.short).then(function(quiz){
+        renderBoard({i:quiz.id,o:quiz.oid,n:quiz.name},function(){renderCreate()},'返回首页');
+      }).catch(function(){
+        btn.disabled=false;btn.textContent='查看排行榜';
+        alert('这个短链接加载失败，检查网络或链接是否完整。');
+      });
+      return;
+    }
     renderBoard(b,function(){renderCreate()},'返回首页');
   };
+  function isSel(bankIdx){return sel.some(function(s){return s.bank===bankIdx})}
+  function bankItem(i){return{bank:i,q:FLAT[i].q,opts:FLAT[i].opts.slice(),a:-1,cat:FLAT[i].cat}}
+  function randomUnused(cats){
+    var pool=FLAT.map(function(b,i){return i}).filter(function(i){
+      return !isSel(i)&&(!cats||cats.indexOf(FLAT[i].cat)>=0);
+    });
+    if(!pool.length)return -1;
+    return pool[Math.floor(Math.random()*pool.length)];
+  }
+  function fillRandom(cats){
+    while(sel.length<target){
+      var i=randomUnused(cats);
+      if(i<0)i=randomUnused(null);
+      if(i<0)break;
+      sel.push(bankItem(i));
+    }
+  }
+  function answeredCount(){return sel.filter(function(s){return s.a>=0}).length}
+  /* ----- 模式切换 ----- */
+  function setMode(m){
+    mode=m;
+    document.getElementById('quickarea').classList.toggle('hide',m!=='quick');
+    document.getElementById('listarea').classList.toggle('hide',m!=='list');
+    document.getElementById('modequick').className='btn'+(m==='quick'?'':' ghost');
+    document.getElementById('modelist').className='btn'+(m==='list'?'':' ghost');
+    document.getElementById('modehint').textContent=m==='quick'
+      ?'快速出题：一题一卡，点你的答案自动下一题，不喜欢点「换一换」，也能自己打字写题。'
+      :'列表选题目：从题库点选、自己打字写题，再逐个标正确答案。';
+    if(m==='quick'){if(sel.length<target)fillRandom(null);if(cardIdx>=sel.length)cardIdx=0;renderCard()}
+    else{renderBank()}
+    refresh();
+  }
+  document.getElementById('modequick').onclick=function(){setMode('quick')};
+  document.getElementById('modelist').onclick=function(){setMode('list')};
+  /* ----- 模板 ----- */
+  document.getElementById('tpls').querySelectorAll('[data-tpl]').forEach(function(b){
+    b.onclick=function(){
+      var tpl=TEMPLATES[+b.dataset.tpl];
+      sel=[];
+      tpl.custom.forEach(function(c){
+        if(sel.length<target)sel.push({bank:null,q:c[0],opts:c[1].slice(),a:-1,cat:'跨年'});
+      });
+      /* 按模板分类轮流抽题，分类均衡 */
+      var guard=0;
+      while(sel.length<target&&guard++<500){
+        var c=tpl.cats[sel.length%tpl.cats.length];
+        var i=randomUnused([c]);
+        if(i<0)i=randomUnused(tpl.cats);
+        if(i<0)break;
+        sel.push(bankItem(i));
+      }
+      shuffleArr(sel);
+      cardIdx=0;
+      document.getElementById('linkarea').innerHTML='';
+      setMode('quick');
+      document.getElementById('quickarea').scrollIntoView({behavior:'smooth'});
+    };
+  });
+  /* ----- 一题一卡 ----- */
+  function renderCard(){
+    var qa=document.getElementById('quickarea');if(!qa)return;
+    if(!sel.length){qa.innerHTML='<div class="card"><p class="hint" style="margin:0">还没有题目，点上面的模板或切到列表选题目。</p></div>';return}
+    if(cardIdx>=sel.length)cardIdx=sel.length-1;
+    var s=sel[cardIdx],done=answeredCount();
+    if(done===target&&sel.length===target&&cardIdx===sel.length-1&&s.a>=0&&renderCard.finished){
+      qa.innerHTML='<div class="card" style="text-align:center"><div style="font-size:22px;font-weight:700">🎉 '+target+' 道题都标好答案了</div>'
+        +'<p class="hint">点下面「生成答题链接」，发给朋友就能玩。</p>'
+        +'<button class="btn ghost" id="recheck">再检查一遍题目</button></div>';
+      document.getElementById('recheck').onclick=function(){renderCard.finished=false;cardIdx=0;renderCard()};
+      return;
+    }
+    qa.innerHTML='<div class="card">'
+      +'<div class="prog"><i style="width:'+(done/target*100)+'%"></i></div>'
+      +'<p class="sub" style="margin-bottom:0">第 '+(cardIdx+1)+' / '+target+' 题 · 已标答案 '+done+'/'+target+'</p>'
+      +'<p style="text-align:center;margin:8px 0 0"><span class="chip on">'+esc(s.cat||'自定义')+'</span></p>'
+      +'<div class="qbig" style="text-align:center">'+esc(s.q)+'</div>'
+      +'<p class="hint" style="text-align:center">点你的答案，自动下一题</p>'
+      +s.opts.map(function(o,i){return '<button class="ansopt'+(s.a===i?' correct':'')+'" data-o="'+i+'">'+'ABCD'[i]+'. '+esc(o)+(s.a===i?' ✓':'')+'</button>'}).join('')
+      +'<div class="row2 mt"><button class="btn ghost" id="prevq"'+(cardIdx===0?' disabled':'')+'>上一题</button>'
+      +'<button class="btn ghost" id="swapq">🔀 换一换</button></div>'
+      +'<button class="btn ghost" id="writeq">✏️ 自己打字写这道题</button>'
+      +'<div id="writearea"></div>'
+      +(cardIdx<sel.length-1?'<button class="btn ghost" id="nextq2">下一题</button>':'')
+      +'</div>';
+    qa.querySelectorAll('.ansopt').forEach(function(b){
+      b.onclick=function(){
+        s.a=+b.dataset.o;
+        if(cardIdx<sel.length-1){cardIdx++}
+        else if(answeredCount()===target){renderCard.finished=true}
+        else{
+          var un=sel.findIndex(function(x){return x.a<0});
+          if(un>=0)cardIdx=un;
+        }
+        renderCard();refresh();
+      };
+    });
+    document.getElementById('prevq').onclick=function(){if(cardIdx>0){cardIdx--;renderCard()}};
+    var nq=document.getElementById('nextq2');
+    if(nq)nq.onclick=function(){cardIdx++;renderCard()};
+    document.getElementById('swapq').onclick=function(){
+      var curBank=s.bank;
+      var pool=FLAT.map(function(b,i){return i}).filter(function(i){
+        return i!==curBank&&!sel.some(function(x,xi){return xi!==cardIdx&&x.bank===i});
+      });
+      var same=pool.filter(function(i){return FLAT[i].cat===s.cat});
+      var use=same.length?same:pool;
+      if(!use.length){alert('题库里没有可换的题了');return}
+      sel[cardIdx]=bankItem(use[Math.floor(Math.random()*use.length)]);
+      renderCard.finished=false;
+      renderCard();refresh();
+    };
+    document.getElementById('writeq').onclick=function(){
+      var wa=document.getElementById('writearea');
+      wa.innerHTML='<div class="mt"><label>自己打字写题（替换这一道）</label>'
+        +'<input type="text" id="wq" placeholder="题目，比如：我最喜欢什么食物？" value="'+esc(s.bank===null?s.q:'')+'">'
+        +'<div class="row2 mt"><input type="text" id="wo1" placeholder="选项A"><input type="text" id="wo2" placeholder="选项B"></div>'
+        +'<div class="row2 mt"><input type="text" id="wo3" placeholder="选项C（可空）"><input type="text" id="wo4" placeholder="选项D（可空）"></div>'
+        +'<label class="mt">正确答案是哪一个？</label><div class="row2" id="wans">'
+        +['A','B','C','D'].map(function(L,i){return '<button class="btn ghost" data-wa="'+i+'">'+L+'</button>'}).join('')
+        +'</div><div class="mt"><button class="btn" id="wsave">保存这道题</button></div>'
+        +'<p class="hint">题目和至少两个选项必填，点 A/B/C/D 标出正确答案。</p></div>';
+      var waPick=-1;
+      wa.querySelectorAll('[data-wa]').forEach(function(b){
+        b.onclick=function(){
+          waPick=+b.dataset.wa;
+          wa.querySelectorAll('[data-wa]').forEach(function(x){x.className='btn'+(+x.dataset.wa===waPick?'':' ghost')});
+        };
+      });
+      document.getElementById('wsave').onclick=function(){
+        var q=document.getElementById('wq').value.trim();
+        var opts=['wo1','wo2','wo3','wo4'].map(function(id){return document.getElementById(id).value.trim()});
+        var filled=opts.filter(Boolean);
+        if(!q){alert('先写题目');return}
+        if(filled.length<2){alert('至少写两个选项');return}
+        if(waPick<0){alert('点 A/B/C/D 标出正确答案');return}
+        if(!opts[waPick]){alert('你标的正确答案那个选项是空的，换一个或把选项填上');return}
+        /* 去掉空选项并修正答案下标 */
+        var newOpts=[],newA=-1;
+        opts.forEach(function(o,i){if(o){if(i===waPick)newA=newOpts.length;newOpts.push(o)}});
+        sel[cardIdx]={bank:null,q:q,opts:newOpts,a:newA,cat:'自定义'};
+        if(cardIdx<sel.length-1)cardIdx++;
+        else if(answeredCount()===target)renderCard.finished=true;
+        renderCard();refresh();
+      };
+      document.getElementById('wq').focus();
+    };
+  }
+  /* ----- 列表模式 ----- */
   var chips=document.getElementById('chips');
   Object.keys(BANK).forEach(function(c){
     var el=document.createElement('div');el.className='chip'+(c===cat?' on':'');el.textContent=c;
@@ -269,96 +791,138 @@ function renderCreate(){
     chips.appendChild(el);
   });
   document.getElementById('tiers').querySelectorAll('.tier').forEach(function(el){
-    el.onclick=function(){target=+el.dataset.n;
-      document.querySelectorAll('.tier').forEach(function(x){x.classList.toggle('on',x===el)});refresh()};
+    el.onclick=function(){
+      target=+el.dataset.n;
+      document.querySelectorAll('.tier').forEach(function(x){x.classList.toggle('on',x===el)});
+      renderCard.finished=false;
+      if(sel.length>target)sel=sel.slice(0,target);
+      if(mode==='quick'&&sel.length<target)fillRandom(null);
+      if(cardIdx>=sel.length)cardIdx=Math.max(0,sel.length-1);
+      if(mode==='quick')renderCard();else renderBank();
+      refresh();
+    };
   });
-  function isSel(bankIdx){return sel.some(function(s){return s.bank===bankIdx})}
   function renderBank(){
     var html='';
     FLAT.forEach(function(b,i){
       if(b.cat!==cat)return;
       html+='<div class="bq'+(isSel(i)?' sel':'')+'" data-i="'+i+'"><div class="box">'+(isSel(i)?'✓':'')+'</div><div>'+esc(b.q)+'<small>'+b.opts.map(esc).join(' / ')+'</small></div></div>';
     });
-    var bl=document.getElementById('banklist');bl.innerHTML=html;
+    var bl=document.getElementById('banklist');if(!bl)return;bl.innerHTML=html;
     bl.querySelectorAll('.bq').forEach(function(el){el.onclick=function(){
       var i=+el.dataset.i;
       if(isSel(i)){sel=sel.filter(function(s){return s.bank!==i})}
       else{
         if(sel.length>=target){alert('已经选满 '+target+' 道了，先删掉一道或换个题数。');return}
-        sel.push({bank:i,q:FLAT[i].q,opts:FLAT[i].opts.slice(),a:-1});
+        sel.push(bankItem(i));
       }
       renderBank();refresh();
     }});
   }
   function refresh(){
-    document.getElementById('cnt').textContent='已选 '+sel.length+'/'+target;
-    document.getElementById('progbar').style.width=Math.min(100,sel.length/target*100)+'%';
+    var cnt=document.getElementById('cnt');if(!cnt)return;
+    cnt.textContent='已选 '+sel.length+'/'+target+' · 已标 '+answeredCount();
+    document.getElementById('progbar').style.width=Math.min(100,answeredCount()/target*100)+'%';
     var allAnswered=sel.length===target&&sel.every(function(s){return s.a>=0});
     var gen=document.getElementById('gen');gen.disabled=!allAnswered;
     gen.textContent=sel.length<target?('还差 '+(target-sel.length)+' 道题')
-      :(sel.some(function(s){return s.a<0})?'给每道题标出正确答案':'生成答题链接');
+      :(sel.some(function(s){return s.a<0})?'给每道题标出正确答案（还差 '+(target-answeredCount())+' 道）':'生成答题链接');
     var sl=document.getElementById('sellist');
-    if(!sel.length){sl.innerHTML='<p class="hint">还没选题，从上面题库点选吧。</p>';return}
-    sl.innerHTML=sel.map(function(s,i){
-      return '<div class="sq"><span class="del" data-del="'+i+'">删除</span><div class="t">'+(i+1)+'. '+esc(s.q)+'</div><div class="opts">'
-        +s.opts.map(function(o,j){return '<span class="opt'+(s.a===j?' right':'')+'" data-q="'+i+'" data-o="'+j+'">'+esc(o)+'</span>'}).join('')
-        +'</div>'+(s.a<0?'<p class="hint">点一下你的正确答案</p>':'')+'</div>';
-    }).join('');
-    sl.querySelectorAll('.opt').forEach(function(el){el.onclick=function(){sel[+el.dataset.q].a=+el.dataset.o;refresh()}});
-    sl.querySelectorAll('[data-del]').forEach(function(el){el.onclick=function(){sel.splice(+el.dataset.del,1);renderBank();refresh()}});
+    if(sl){
+      if(!sel.length){sl.innerHTML='<p class="hint">还没选题，从上面题库点选吧。</p>'}
+      else{
+        sl.innerHTML=sel.map(function(s,i){
+          return '<div class="sq"><span class="del" data-del="'+i+'">删除</span><div class="t">'+(i+1)+'. '+esc(s.q)+'</div><div class="opts">'
+            +s.opts.map(function(o,j){return '<span class="opt'+(s.a===j?' right':'')+'" data-q="'+i+'" data-o="'+j+'">'+esc(o)+'</span>'}).join('')
+            +'</div>'+(s.a<0?'<p class="hint">点一下你的正确答案</p>':'')+'</div>';
+        }).join('');
+        sl.querySelectorAll('.opt').forEach(function(el){el.onclick=function(){sel[+el.dataset.q].a=+el.dataset.o;refresh()}});
+        sl.querySelectorAll('[data-del]').forEach(function(el){el.onclick=function(){sel.splice(+el.dataset.del,1);renderBank();refresh()}});
+      }
+    }
   }
   document.getElementById('randfill').onclick=function(){
-    var pool=FLAT.map(function(b,i){return i}).filter(function(i){return !isSel(i)});
-    for(var i=pool.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=pool[i];pool[i]=pool[j];pool[j]=t}
-    while(sel.length<target&&pool.length){var i2=pool.pop();sel.push({bank:i2,q:FLAT[i2].q,opts:FLAT[i2].opts.slice(),a:-1})}
+    fillRandom(null);
     renderBank();refresh();
     document.getElementById('selcard').scrollIntoView({behavior:'smooth'});
   };
-  document.getElementById('clearall').onclick=function(){sel=[];document.getElementById('linkarea').innerHTML='';renderBank();refresh();renderMine()};
+  document.getElementById('clearall').onclick=function(){
+    sel=[];cardIdx=0;renderCard.finished=false;
+    document.getElementById('linkarea').innerHTML='';
+    renderBank();refresh();renderMine();
+  };
   document.getElementById('addcustom').onclick=function(){
     var q=document.getElementById('cq').value.trim();
     var opts=['co1','co2','co3','co4'].map(function(id){return document.getElementById(id).value.trim()}).filter(Boolean);
     if(!q){alert('先写题目');return}
     if(opts.length<2){alert('至少写两个选项');return}
     if(sel.length>=target){alert('已经选满 '+target+' 道了');return}
-    sel.push({bank:null,q:q,opts:opts,a:-1});
+    sel.push({bank:null,q:q,opts:opts,a:-1,cat:'自定义'});
     ['cq','co1','co2','co3','co4'].forEach(function(id){document.getElementById(id).value=''});
     refresh();document.getElementById('selcard').scrollIntoView({behavior:'smooth'});
   };
+  /* ----- 生成链接：优先短链接，失败回退长链接 ----- */
   document.getElementById('gen').onclick=function(){
     var name=document.getElementById('cname').value.trim();
-    if(!name){alert('先填你的名字');document.getElementById('cname').focus();return}
+    if(!name){alert('先填你的名字');document.getElementById('cname').focus();window.scrollTo(0,0);return}
     var btn=this;btn.disabled=true;btn.textContent='生成中…';
-    var qid=randId();
-    var init={name:name,scores:[]};
-    Promise.all([
-      kvPut(qid,init).then(function(){return true},function(){return false}),
-      raCreate({qid:qid,name:name,scores:[]}).then(function(id){return id},function(){return null})
-    ]).then(function(rs){
+    var items=sel.map(function(s){return s.bank!==null?[s.bank,s.a]:['c',s.q,s.opts,s.a,s.cat||'自定义']});
+    var base=location.origin+location.pathname;
+    function shortCode(){var c='ABCDEFGHJKMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
+    function tryShort(attempt){
+      var code=shortCode();
+      return kvGet(code).then(function(existing){
+        if(existing&&existing.quiz&&attempt<5)return tryShort(attempt+1);
+        throw new Error('taken-or-unknown');
+      },function(){
+        /* 404 = 没被占用，可以用 */
+        return raCreate({qid:code,name:name,scores:[]}).then(function(id){return id},function(){return null})
+        .then(function(oid){
+          var data={n:name,i:code,d:items};if(oid)data.o=oid;
+          var payload={name:name,scores:[],quiz:data,oid:oid};
+          return kvPut(code,payload).then(function(){
+            return loadShortQuiz(code).then(function(){
+              return{code:code,oid:oid,link:base+'#s='+code,short:true};
+            });
+          });
+        });
+      });
+    }
+    tryShort(0).catch(function(){
+      /* 短链接后端失败：回退长编码链接，成绩仍双写 */
+      var qid=randId();
+      return Promise.all([
+        kvPut(qid,{name:name,scores:[]}).then(function(){return true},function(){return false}),
+        raCreate({qid:qid,name:name,scores:[]}).then(function(id){return id},function(){return null})
+      ]).then(function(rs){
+        var oid=rs[1];
+        var data={n:name,i:qid,d:items};if(oid)data.o=oid;
+        return{code:qid,oid:oid,link:base+'#q='+enc(data),short:false};
+      });
+    }).then(function(res){
       btn.disabled=false;refresh();
-      var oid=rs[1];
-      var data={n:name,i:qid,d:sel.map(function(s){return s.bank!==null?[s.bank,s.a]:['c',s.q,s.opts,s.a]})};
-      if(oid)data.o=oid;
-      var base=location.origin+location.pathname;
-      var link=base+'#q='+enc(data);
-      var board=base+'#b='+enc({i:qid,o:oid,n:name});
+      var link=res.link;
+      var board=base+'#b='+enc({i:res.code,o:res.oid,n:name});
       try{
         var mine=JSON.parse(localStorage.getItem('moqi-mine')||'[]');
-        mine.unshift({i:qid,o:oid,n:name,link:link,board:board,t:Date.now()});
+        mine.unshift({i:res.code,o:res.oid,n:name,link:link,board:board,t:Date.now()});
         localStorage.setItem('moqi-mine',JSON.stringify(mine.slice(0,20)));
       }catch(e){}
       var la=document.getElementById('linkarea');
       la.innerHTML='<div class="card"><label>答题链接（发给朋友，点开直接答，不用登录）</label>'
         +'<div class="linkbox">'+esc(link)+'</div>'
+        +(res.short
+          ?'<p class="hint">这是短链接，题目和答案存在云端，链接里看不到答案，朋友没法偷看作弊。</p>'
+          :'<p class="hint">短链接服务暂时连不上，已自动生成长链接，照样能答题和同步成绩。</p>')
         +'<p class="hint">看谁答了多少分：你自己打开这个答题链接，点「🏆 看排行榜 · 谁答了」就能看，不用等朋友回发链接。换手机时把链接粘贴到首页的「看谁答了多少分」也能看。</p>'
         +'<div class="mt"><button class="btn" id="copylink">复制答题链接</button></div>'
         +'<button class="btn ghost" id="copytxt">复制带文案的邀请</button>'
         +'<button class="btn ghost" id="seeboard2">🏆 看排行榜 · 谁答了</button>'
-        +'<button class="btn ghost" id="tryit">自己先试答一遍</button></div>';
+        +'<button class="btn ghost" id="tryit">自己先试答一遍（不计分）</button></div>';
       document.getElementById('copylink').onclick=function(){copyText(link,this)};
       document.getElementById('copytxt').onclick=function(){copyText('【默契大考验】'+name+'出了'+target+'道题考你，看你有多了解TA，点开直接答：'+link,this)};
       document.getElementById('seeboard2').onclick=function(){window.open(link,'_blank')};
-      document.getElementById('tryit').onclick=function(){window.open(link,'_blank')};
+      document.getElementById('tryit').onclick=function(){window.open(link+(link.indexOf('#')>=0?'&try=1':'#try=1'),'_blank')};
       /* 生成结果页只保留上面一个看排行榜入口，不再重复显示「我出的题」列表 */
       document.getElementById('myquizzes').innerHTML='';
       la.scrollIntoView({behavior:'smooth'});
@@ -375,7 +939,9 @@ function renderCreate(){
     box.querySelectorAll('[data-board]').forEach(function(b){b.onclick=function(){window.open(mine[+b.dataset.board].board,'_blank')}});
   }
   renderMine();
-  renderBank();refresh();
+  fillRandom(null);
+  renderCard();
+  refresh();
 }
 
 function getBoard(){
@@ -384,11 +950,30 @@ function getBoard(){
   try{var d=dec(m[1]);return d&&d.i?d:null}catch(e){return null}
 }
 function parseBoardLink(v){
-  var m=String(v).match(/[#?&]q=([A-Za-z0-9\-_]+)/);
+  v=String(v).trim();
+  var ms=v.match(/[#?&]s=([A-Za-z0-9]{4,10})/);
+  if(ms)return{short:ms[1]};
+  if(/^[A-Za-z0-9]{6}$/.test(v))return{short:v};
+  var m=v.match(/[#?&]q=([A-Za-z0-9\-_]+)/);
   if(m){try{var d=dec(m[1]);if(d&&d.i)return{i:d.i,o:d.o||null,n:d.n||'出题人'}}catch(e){}return null}
-  m=String(v).match(/[#?&]b=([A-Za-z0-9\-_]+)/);
+  m=v.match(/[#?&]b=([A-Za-z0-9\-_]+)/);
   if(m){try{var d2=dec(m[1]);if(d2&&d2.i)return{i:d2.i,o:d2.o||null,n:d2.n||'出题人'}}catch(e){}}
   return null;
+}
+function loadShortQuiz(code,attempt){
+  attempt=attempt||0;
+  return kvGet(code).then(function(d){
+    if(!d||!d.quiz)throw new Error('no-quiz');
+    var quiz=quizFromData(d.quiz,code);
+    if(!quiz)throw new Error('bad-quiz');
+    if(!quiz.oid&&d.oid)quiz.oid=d.oid;
+    quiz.id=code;
+    return quiz;
+  }).catch(function(e){
+    /* kvdb 有约 1 秒延迟一致性，刚生成的短链接重试几次 */
+    if(attempt<3)return new Promise(function(res){setTimeout(res,800)}).then(function(){return loadShortQuiz(code,attempt+1)});
+    throw e;
+  });
 }
 var boardTimer=null;
 function renderBoard(b,backFn,backLabel){
@@ -412,6 +997,22 @@ function renderBoard(b,backFn,backLabel){
 }
 function route(){
   var b=getBoard();if(b){renderBoard(b);return}
+  var code=getShort();
+  if(code){
+    app.innerHTML='<h1>默契大考验</h1><p class="sub">正在加载题目…</p>'
+      +'<div class="card"><p class="hint" style="margin:0">短链接题目存在云端，马上就好。</p></div>';
+    loadShortQuiz(code).then(function(quiz){
+      if(getShort()===code)renderAnswer(quiz);
+    }).catch(function(){
+      app.innerHTML='<h1>默契大考验</h1><p class="sub">这个短链接加载失败</p>'
+        +'<div class="card"><p class="hint" style="margin:0">可能是网络问题，或链接已过期（免费云端约 30 天）。检查网络后刷新，或让出题人重新发链接。</p></div>'
+        +'<button class="btn" id="retry">重新加载</button>'
+        +'<button class="btn ghost" id="mine9">✏️ 我也去出题</button>';
+      document.getElementById('retry').onclick=route;
+      document.getElementById('mine9').onclick=goCreate;
+    });
+    return;
+  }
   var q=getQuiz();if(q){renderAnswer(q);return}
   renderCreate();
 }
