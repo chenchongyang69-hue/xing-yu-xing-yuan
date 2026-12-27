@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<!-- moqi-version: 2026122804 -->
+<!-- moqi-version: 2026122805 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>默契大考验 · 你有多了解我</title>
 <meta name="description" content="自己出题考考朋友，看谁最了解你。点开链接直接答题，不用登录。">
@@ -103,6 +103,7 @@ function fetchT(url,opt,ms){opt=opt||{};return new Promise(function(res,rej){
   var done=false;var t=setTimeout(function(){if(!done){done=true;rej(new Error('timeout'))}},ms||8000);
   fetch(url,opt).then(function(r){if(!done){done=true;clearTimeout(t);res(r)}},function(e){if(!done){done=true;clearTimeout(t);rej(e)}});
 })}
+function retryFn(fn,times){return fn().catch(function(e){if(times<=1)throw e;return new Promise(function(res){setTimeout(res,900)}).then(function(){return retryFn(fn,times-1)})})}
 function kvGet(id){return fetchT(KV+id).then(function(r){if(!r.ok)throw 0;return r.json()})}
 function kvPut(id,obj){return fetchT(KV+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)}).then(function(r){if(!r.ok)throw 0;return true})}
 function raCreate(obj){return fetchT(RA,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'moqi-quiz',data:obj})}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return j.id})}
@@ -148,8 +149,8 @@ function hashPw(pw){
   return Promise.resolve(fallback());
 }
 function loadBoardMeta(id,oid){
-  var jobs=[kvGet(id).then(function(d){return{scores:d.scores||[],pw:d.pw||null}},function(){return null})];
-  if(oid)jobs.push(raGet(oid).then(function(d){return{scores:(d&&d.scores)||[],pw:(d&&d.pw)||null}},function(){return null}));
+  var jobs=[retryFn(function(){return kvGet(id)},3).then(function(d){return{scores:d.scores||[],pw:d.pw||null}},function(){return null})];
+  if(oid)jobs.push(retryFn(function(){return raGet(oid)},2).then(function(d){return{scores:(d&&d.scores)||[],pw:(d&&d.pw)||null}},function(){return null}));
   return Promise.all(jobs).then(function(rs){
     var ok=rs.filter(function(r){return r!==null});
     if(!ok.length)throw new Error('offline');
@@ -163,14 +164,14 @@ function loadBoard(id,oid){
 }
 function submitScore(id,oid,entry,quizName){
   /* 先读一次拿到看榜密码哈希，写回时保留，避免覆盖掉密码保护 */
-  return kvGet(id).then(function(d){return d},function(){return null}).then(function(kvData){
+  return retryFn(function(){return kvGet(id)},3).then(function(d){return d},function(){return null}).then(function(kvData){
     var pw=kvData&&kvData.pw?kvData.pw:null;
     var jobs=[];
     if(kvData){
       kvData.scores=mergeScores(kvData.scores,[entry]);
       jobs.push(kvPut(id,kvData));
     }
-    if(oid)jobs.push(raGet(oid).catch(function(){return null}).then(function(d){
+    if(oid)jobs.push(retryFn(function(){return raGet(oid)},2).catch(function(){return null}).then(function(d){
       d=d||{name:quizName,scores:[]};
       if(pw&&!d.pw)d.pw=pw;
       d.scores=mergeScores(d.scores,[entry]);return raPut(oid,d);
@@ -457,6 +458,9 @@ function renderAnswer(quiz){
   var key=quizKey(quiz),done=null;
   try{done=JSON.parse(localStorage.getItem('moqi-done-'+key)||'null')}catch(e){}
   var mine=isMine(quiz);
+  var pendingEntry=null;
+  try{pendingEntry=JSON.parse(localStorage.getItem('moqi-pending-'+key)||'null')}catch(e){}
+  if(pendingEntry&&(!quiz.id||isTry()||mine))pendingEntry=null;
   practice=isTry()||mine;
   var base=location.origin+location.pathname;
   var answerLink=quiz.short?base+'#s='+quiz.short:location.href.replace(/([#?&])try=1&?/,'$1').replace(/[?&]$/,'');
@@ -465,7 +469,8 @@ function renderAnswer(quiz){
       ?'<div class="card"><label>你已经答过这套题了</label>'
        +'<p class="hint" style="margin:0">上次成绩 '+done.s+'分（答对 '+done.r+'/'+done.total+'）。同一套题只记第一次正式成绩，再答是练习，不重复计分，也不会刷排行榜。</p></div>'
       :'')
-    +(mine?'<div class="card"><p class="hint" style="margin:0">这是你自己出的题，试答不计分，不会进排行榜。</p></div>':'')
+    +(mine?'<div class="card"><p class="hint" style="margin:0">👑 你是出题人：自己打开答是试答，不计分，你的成绩不会出现在排行榜上；朋友打开答才会上榜。成绩单里能看当前排行榜。</p></div>':'')
+    +(pendingEntry?'<div class="card"><label>⚠️ 上次成绩还没同步成功</label><p class="hint" style="margin:0">你上次答了 '+pendingEntry.s+' 分，但没发到排行榜（多半是网络问题）。点下面重试，不用重新答。</p><div class="mt"><button class="btn" id="retrypending">重试同步成绩</button></div><p class="hint" id="pendinghint"></p></div>':'')
     +'<div class="card"><label>你叫什么？（出成绩单用）</label><input type="text" id="myname" placeholder="比如：李嘉图" maxlength="12">'
     +'<div class="mt"><button class="btn" id="start">'+(done&&!practice?'练习答题（不计分）':'开始答题')+'</button></div>'
     +'<p class="hint">每题选完立刻揭晓对错，连对有火焰连击。答完出默契值、称号、分类雷达图和成绩海报。</p></div>'
@@ -479,6 +484,21 @@ function renderAnswer(quiz){
     renderBoard({i:quiz.id,o:quiz.oid,n:quiz.name},function(){renderAnswer(quiz)},'返回答题');
   };
   document.getElementById('mine').onclick=goCreate;
+  if(pendingEntry){
+    document.getElementById('retrypending').onclick=function(){
+      var btn=this;btn.disabled=true;btn.textContent='同步中…';
+      retryFn(function(){return submitScore(quiz.id,quiz.oid,pendingEntry,quiz.name)},3).then(function(){
+        try{
+          localStorage.setItem('moqi-done-'+key,JSON.stringify({s:pendingEntry.s,r:pendingEntry.r,total:pendingEntry.total,t:pendingEntry.t}));
+          localStorage.removeItem('moqi-pending-'+key);
+        }catch(e){}
+        renderAnswer(quiz);
+      }).catch(function(){
+        btn.disabled=false;btn.textContent='重试同步成绩';
+        document.getElementById('pendinghint').textContent='还是没同步上，检查网络（换 Wi-Fi/流量）再点一次。成绩还存在这台手机里，不会丢。';
+      });
+    };
+  }
   document.getElementById('start').onclick=function(){
     myName=document.getElementById('myname').value.trim()||'无名氏';
     if(done&&!practice)practice=true;
@@ -539,6 +559,7 @@ function renderAnswer(quiz){
       +'<canvas id="postercv" class="hide"></canvas>'
       +'<div class="mt"><button class="btn ghost" id="dlposter">下载海报图片</button></div>'
       +'<p class="hint">海报带答题链接二维码，朋友扫码就能来答。</p></div>'
+      +'<div class="card" id="lbcard"><label>🏆 排行榜</label><div id="lblist"><p class="hint">加载中…</p></div></div>'
       +(quiz.id&&!practice
         ?'<div class="card"><label>给 '+esc(quiz.name)+' 留一句话（可选）</label>'
          +'<input type="text" id="msg" placeholder="比如：这题我真没想到" maxlength="40">'
@@ -567,44 +588,72 @@ function renderAnswer(quiz){
     document.getElementById('copyres').onclick=function(){
       copyText('我答了「'+quiz.name+'」的默契大考验，'+quiz.qs.length+'道题答对'+right+'道，默契值'+p+'分，称号「'+t+'」！你也来试试：'+answerLink,this);
     };
+    var lb=document.getElementById('lbcard');
+    if(quiz.id&&practice){
+      /* 试答/练习不计分，但成绩单上也要能看排行榜，不要让人以为榜没了 */
+      lb.innerHTML='<label>🏆 排行榜 · 谁最了解 '+esc(quiz.name)+'</label><div id="lblist"><p class="hint">加载中…</p></div>'
+        +'<p class="hint">'+(mine?'👑 你是出题人，这次是试答，不计分，你的成绩不会出现在排行榜上；朋友答才会上榜。':'这次是练习答题，不计分，排行榜记的是你第一次正式成绩。')+'下面是当前排行榜（名字打码，出题人输密码解锁全名）。</p>';
+      loadBoardMeta(quiz.id,quiz.oid).then(function(meta){
+        var full=!meta.pw;
+        if(meta.pw){try{full=localStorage.getItem('moqi-pw-'+quiz.id)===meta.pw}catch(e){}}
+        document.getElementById('lblist').innerHTML=lbHTML(meta.scores,null,full);
+      }).catch(function(){
+        document.getElementById('lblist').innerHTML='<p class="hint">排行榜加载失败（网络问题）。</p><div class="mt"><button class="btn ghost" id="lbretry">重试加载排行榜</button></div>';
+        document.getElementById('lbretry').onclick=function(){result()};
+      });
+    }else if(!quiz.id){
+      lb.innerHTML='<label>🏆 排行榜</label><p class="hint" style="margin:0">这套题是旧链接，没有同步排行榜。让出题人重新生成新链接，答完就能看榜。</p>';
+    }
     if(quiz.id&&!practice){
       var entry={n:myName,s:p,r:right,total:quiz.qs.length,t:Date.now(),k:randId()+Date.now(),dur:dur,tt:t};
-      try{localStorage.setItem('moqi-done-'+key,JSON.stringify({s:p,r:right,total:quiz.qs.length,t:entry.t}))}catch(e){}
-      var lb=document.createElement('div');lb.className='card mt';
-      lb.innerHTML='<label>排行榜（成绩同步中…）</label><div id="lblist"><p class="hint">正在把你的成绩发给 '+esc(quiz.name)+' …</p></div>';
-      app.appendChild(lb);
+      /* 先存待同步成绩，同步成功才标记已答过；失败可重试，不会答完却进不了榜 */
+      try{localStorage.setItem('moqi-pending-'+key,JSON.stringify(entry))}catch(e){}
+      lb.innerHTML='<label>🏆 排行榜（成绩同步中…）</label><div id="lblist"><p class="hint">正在把你的成绩发给 '+esc(quiz.name)+' …</p></div>';
       function syncAndShow(){
-        return submitScore(quiz.id,quiz.oid,entry,quiz.name).then(function(){
+        return retryFn(function(){return submitScore(quiz.id,quiz.oid,entry,quiz.name)},3).then(function(){
+          try{
+            localStorage.setItem('moqi-done-'+key,JSON.stringify({s:p,r:right,total:quiz.qs.length,t:entry.t}));
+            localStorage.setItem('moqi-pending-'+key,JSON.stringify(entry));
+          }catch(e){}
           return loadBoardMeta(quiz.id,quiz.oid);
         }).then(function(meta){
+          try{localStorage.removeItem('moqi-pending-'+key)}catch(e){}
           var merged=mergeScores(meta.scores,[entry]);
           var rank=0;merged.forEach(function(x,i){if(x.k===entry.k)rank=i+1});
           if(rank&&posterData.rank!==rank){posterData.rank=rank;paintPoster()}
           if(meta.pw||quiz.hasPw){
-            /* 有看榜密码：答题人看打码版排行榜，自己那行全名，他人名字打码、留言不显示 */
-            lb.innerHTML='<label>排行榜 · 谁最了解 '+esc(quiz.name)+'</label>'+lbHTML(merged,entry.k,false)
+            lb.innerHTML='<label>🏆 排行榜 · 谁最了解 '+esc(quiz.name)+'</label>'+lbHTML(merged,entry.k,false)
               +'<p class="hint">你目前第 '+(rank||'-')+' 名 / 共 '+merged.length+' 人。其他人名字已打码、留言不显示；只有出题人输入看榜密码后能看全名和全部留言。你的成绩已同步给 '+esc(quiz.name)+'。</p>';
           }else{
-            lb.innerHTML='<label>排行榜 · 谁最了解 '+esc(quiz.name)+'</label>'+lbHTML(merged,entry.k)
+            lb.innerHTML='<label>🏆 排行榜 · 谁最了解 '+esc(quiz.name)+'</label>'+lbHTML(merged,entry.k)
               +'<p class="hint">这套题是以前生成的，没有看榜密码，排行榜公开。同分用时短的排前面。你的成绩已同步，不用你回发链接。</p>';
           }
           return true;
         });
       }
-      syncAndShow().catch(function(){
-        lb.innerHTML='<label>排行榜</label><p class="hint">成绩同步失败（网络问题），可以截图或复制成绩发给 '+esc(quiz.name)+'。</p>';
-      });
+      function showSyncFail(){
+        lb.innerHTML='<label>🏆 排行榜</label>'+lbHTML([entry],entry.k,false)
+          +'<p class="hint">⚠️ 成绩还没同步到出题人那边（多半是网络连不上云端），上面只显示你自己。成绩已存在这台手机里，点下面重试，不用重新答。</p>'
+          +'<div class="mt"><button class="btn" id="lbsync">重试同步成绩</button></div>';
+        document.getElementById('lbsync').onclick=function(){
+          var b=this;b.disabled=true;b.textContent='同步中…';
+          syncAndShow().catch(showSyncFail);
+        };
+      }
+      syncAndShow().catch(showSyncFail);
       document.getElementById('sendmsg').onclick=function(){
         var msg=cleanMsg(document.getElementById('msg').value);
         if(!msg){document.getElementById('msghint').textContent='先写一句话再点加上留言。';return}
         entry.msg=msg;entry.upd=Date.now();
+        try{localStorage.setItem('moqi-pending-'+key,JSON.stringify(entry))}catch(e){}
         var btn=this;btn.disabled=true;btn.textContent='发送中…';
         syncAndShow().then(function(){
           btn.textContent='留言已加上 ✓';
           document.getElementById('msghint').textContent='留言已发给 '+quiz.name+'，出题人解锁排行榜后能看到。';
         }).catch(function(){
           btn.disabled=false;btn.textContent='加上留言';
-          document.getElementById('msghint').textContent='留言发送失败，检查网络再试。';
+          document.getElementById('msghint').textContent='留言发送失败，成绩和留言都存在这台手机里，检查网络后点排行榜里的重试同步。';
+          showSyncFail();
         });
       };
     }
@@ -1114,7 +1163,10 @@ function renderBoard(b,backFn,backLabel){
       startTimer();
     }).catch(function(){
       var e2=document.getElementById('blist');
-      if(e2&&!silent&&!metaCache)e2.innerHTML='<p class="hint">加载失败，检查网络后点刷新。</p>';
+      if(e2&&!silent&&!metaCache){
+        e2.innerHTML='<p class="hint">排行榜加载失败，多半是网络连不上云端。换个网络再试，或点下面重试。</p><div class="mt"><button class="btn ghost" id="blretry">重试加载</button></div>';
+        document.getElementById('blretry').onclick=function(){load()};
+      }
     });
   }
   document.getElementById('brefresh').onclick=function(){load()};
