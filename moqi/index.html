@@ -2,6 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<!-- moqi-version: 2026122802 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>默契大考验 · 你有多了解我</title>
 <meta name="description" content="自己出题考考朋友，看谁最了解你。点开链接直接答题，不用登录。">
@@ -310,7 +314,7 @@ function renderCreate(){
     renderBank();refresh();
     document.getElementById('selcard').scrollIntoView({behavior:'smooth'});
   };
-  document.getElementById('clearall').onclick=function(){sel=[];document.getElementById('linkarea').innerHTML='';renderBank();refresh()};
+  document.getElementById('clearall').onclick=function(){sel=[];document.getElementById('linkarea').innerHTML='';renderBank();refresh();renderMine()};
   document.getElementById('addcustom').onclick=function(){
     var q=document.getElementById('cq').value.trim();
     var opts=['co1','co2','co3','co4'].map(function(id){return document.getElementById(id).value.trim()}).filter(Boolean);
@@ -349,20 +353,14 @@ function renderCreate(){
         +'<p class="hint">看谁答了多少分：你自己打开这个答题链接，点「🏆 看排行榜 · 谁答了」就能看，不用等朋友回发链接。换手机时把链接粘贴到首页的「看谁答了多少分」也能看。</p>'
         +'<div class="mt"><button class="btn" id="copylink">复制答题链接</button></div>'
         +'<button class="btn ghost" id="copytxt">复制带文案的邀请</button>'
-        +'<button class="btn ghost" id="seeboard2">🏆 打开答题链接看排行榜</button>'
-        +'<button class="btn ghost" id="tryit">自己先试答一遍</button></div>'
-        +'<div class="card"><label>成绩链接（可选，不用单独收藏）</label>'
-        +'<div class="linkbox">'+esc(board)+'</div>'
-        +'<div class="mt"><button class="btn ghost" id="copyboard">复制成绩链接</button></div>'
-        +'<button class="btn ghost" id="openboard">打开排行榜</button>'
-        +'<p class="hint">这是以前的看成绩方式，留着兼容。平时用上面的答题链接就能看排行榜。</p></div>';
+        +'<button class="btn ghost" id="seeboard2">🏆 看排行榜 · 谁答了</button>'
+        +'<button class="btn ghost" id="tryit">自己先试答一遍</button></div>';
       document.getElementById('copylink').onclick=function(){copyText(link,this)};
       document.getElementById('copytxt').onclick=function(){copyText('【默契大考验】'+name+'出了'+target+'道题考你，看你有多了解TA，点开直接答：'+link,this)};
       document.getElementById('seeboard2').onclick=function(){window.open(link,'_blank')};
       document.getElementById('tryit').onclick=function(){window.open(link,'_blank')};
-      document.getElementById('copyboard').onclick=function(){copyText(board,this)};
-      document.getElementById('openboard').onclick=function(){window.open(board,'_blank')};
-      renderMine();
+      /* 生成结果页只保留上面一个看排行榜入口，不再重复显示「我出的题」列表 */
+      document.getElementById('myquizzes').innerHTML='';
       la.scrollIntoView({behavior:'smooth'});
     });
   };
