@@ -154,10 +154,17 @@ function titleOf(p){
 function renderAnswer(quiz){
   var idx=0,picked=[],myName='';
   app.innerHTML='<h1>默契大考验</h1><p class="sub">'+esc(quiz.name)+' 出了 '+quiz.qs.length+' 道题考你，看你有多了解 TA</p>'
-    +'<div class="card"><label>你叫什么？（出成绩单用）</label><input type="text" id="myname" placeholder="比如：小明" maxlength="12">'
+    +'<div class="card"><label>你叫什么？（出成绩单用）</label><input type="text" id="myname" placeholder="比如：李嘉图" maxlength="12">'
     +'<div class="mt"><button class="btn" id="start">开始答题</button></div>'
-    +'<p class="hint">答完出默契值和称号，截图发给 '+esc(quiz.name)+' 看看。</p></div>'
+    +'<p class="hint">答完出默契值和称号，成绩会自动同步到排行榜。</p></div>'
+    +(quiz.id
+      ?'<button class="btn" id="seeboard">🏆 看排行榜 · 谁答了</button>'
+       +'<p class="hint" style="text-align:center">不用先答题，点开就能看谁答了、多少分。出题人打开这个答题链接也能看，不用等朋友回发。</p>'
+      :'<div class="card"><p class="hint" style="margin:0">这套题是旧链接，没有同步排行榜。重新出题生成新链接后，打开答题链接就能看谁答了。</p></div>')
     +'<button class="btn ghost" id="mine">我也要出题考朋友</button>';
+  if(quiz.id)document.getElementById('seeboard').onclick=function(){
+    renderBoard({i:quiz.id,o:quiz.oid,n:quiz.name},function(){renderAnswer(quiz)},'返回答题');
+  };
   document.getElementById('mine').onclick=function(){location.hash='';location.search='';renderCreate()};
   document.getElementById('start').onclick=function(){
     myName=document.getElementById('myname').value.trim()||'无名氏';step();
@@ -201,7 +208,7 @@ function renderAnswer(quiz){
         return loadBoard(quiz.id,quiz.oid);
       }).then(function(scores){
         lb.innerHTML='<label>排行榜 · 谁最了解 '+esc(quiz.name)+'</label>'+lbHTML(scores,entry.k)
-          +'<p class="hint">你的成绩已同步，'+esc(quiz.name)+' 打开成绩链接就能看到。</p>';
+          +'<p class="hint">你的成绩已同步，'+esc(quiz.name)+' 打开答题链接点「看排行榜」就能看到，不用你回发链接。</p>';
       }).catch(function(){
         lb.innerHTML='<label>排行榜</label><p class="hint">成绩同步失败（网络问题），可以截图或复制成绩发给 '+esc(quiz.name)+'。</p>';
       });
@@ -222,7 +229,11 @@ function copyText(txt,btn){
 function renderCreate(){
   var target=20,cat=Object.keys(BANK)[0],sel=[]; /* sel: {bank:idx|null,q,opts,a} */
   app.innerHTML='<h1>默契大考验</h1><p class="sub">自己出题考考朋友，看谁最了解你 · 不用登录</p>'
-    +'<div class="card"><label>你叫什么？</label><input type="text" id="cname" placeholder="比如：重阳" maxlength="12">'
+    +'<div class="card"><label>🏆 看谁答了多少分</label>'
+    +'<input type="text" id="pastelink" placeholder="把答题链接粘贴到这里">'
+    +'<div class="mt"><button class="btn" id="pastego">查看排行榜</button></div>'
+    +'<p class="hint">出过题、换了手机也行：粘贴你发给朋友的答题链接，就能看谁答了、多少分，不用等对方回发。</p></div>'
+    +'<div class="card"><label>你叫什么？</label><input type="text" id="cname" placeholder="比如：李嘉图" maxlength="12">'
     +'<label class="mt">选个题数</label><div class="tiers" id="tiers">'
     +[20,30,40].map(function(n){return '<div class="tier'+(n===20?' on':'')+'" data-n="'+n+'"><b>'+n+'道</b><span>'+(n===20?'轻松版':n===30?'进阶版':'魔鬼版')+'</span></div>'}).join('')
     +'</div><div class="prog"><i id="progbar" style="width:0%"></i></div>'
@@ -235,6 +246,13 @@ function renderCreate(){
     +'<div class="card" id="selcard"><label>已选题目（点选项标出你的正确答案，绿色为答案）</label><div id="sellist"><p class="hint">还没选题，从上面题库点选吧。</p></div></div>'
     +'<div id="linkarea"></div><div id="myquizzes"></div>'
     +'<div class="bar"><div class="in"><div class="cnt" id="cnt">已选 0/'+target+'</div><button class="btn" id="gen" disabled>生成答题链接</button></div></div>';
+  document.getElementById('pastego').onclick=function(){
+    var v=document.getElementById('pastelink').value.trim();
+    if(!v){alert('先粘贴答题链接');return}
+    var b=parseBoardLink(v);
+    if(!b){alert('没认出这个链接。粘贴完整的答题链接（带 #q= 的那串）再试；旧链接没有同步排行榜，需要重新出题生成新链接。');return}
+    renderBoard(b,function(){renderCreate()},'返回首页');
+  };
   var chips=document.getElementById('chips');
   Object.keys(BANK).forEach(function(c){
     var el=document.createElement('div');el.className='chip'+(c===cat?' on':'');el.textContent=c;
@@ -323,16 +341,19 @@ function renderCreate(){
       var la=document.getElementById('linkarea');
       la.innerHTML='<div class="card"><label>答题链接（发给朋友，点开直接答，不用登录）</label>'
         +'<div class="linkbox">'+esc(link)+'</div>'
+        +'<p class="hint">看谁答了多少分：你自己打开这个答题链接，点「🏆 看排行榜 · 谁答了」就能看，不用等朋友回发链接。换手机时把链接粘贴到首页的「看谁答了多少分」也能看。</p>'
         +'<div class="mt"><button class="btn" id="copylink">复制答题链接</button></div>'
         +'<button class="btn ghost" id="copytxt">复制带文案的邀请</button>'
+        +'<button class="btn ghost" id="seeboard2">🏆 打开答题链接看排行榜</button>'
         +'<button class="btn ghost" id="tryit">自己先试答一遍</button></div>'
-        +'<div class="card"><label>你的成绩链接（自己收藏，看谁答了多少分）</label>'
+        +'<div class="card"><label>成绩链接（可选，不用单独收藏）</label>'
         +'<div class="linkbox">'+esc(board)+'</div>'
         +'<div class="mt"><button class="btn ghost" id="copyboard">复制成绩链接</button></div>'
         +'<button class="btn ghost" id="openboard">打开排行榜</button>'
-        +'<p class="hint">朋友答完会自动同步到排行榜。这个成绩链接别发给答题的人。</p></div>';
+        +'<p class="hint">这是以前的看成绩方式，留着兼容。平时用上面的答题链接就能看排行榜。</p></div>';
       document.getElementById('copylink').onclick=function(){copyText(link,this)};
       document.getElementById('copytxt').onclick=function(){copyText('【默契大考验】'+name+'出了'+target+'道题考你，看你有多了解TA，点开直接答：'+link,this)};
+      document.getElementById('seeboard2').onclick=function(){window.open(link,'_blank')};
       document.getElementById('tryit').onclick=function(){window.open(link,'_blank')};
       document.getElementById('copyboard').onclick=function(){copyText(board,this)};
       document.getElementById('openboard').onclick=function(){window.open(board,'_blank')};
@@ -344,7 +365,7 @@ function renderCreate(){
     var box=document.getElementById('myquizzes');if(!box)return;
     var mine=[];try{mine=JSON.parse(localStorage.getItem('moqi-mine')||'[]')}catch(e){}
     if(!mine.length){box.innerHTML='';return}
-    box.innerHTML='<div class="card"><label>我出的题（看成绩）</label>'+mine.map(function(m,i){
+    box.innerHTML='<div class="card"><label>我出的题（看成绩）</label><p class="hint" style="margin:0 0 10px">这是这台手机出过的题。换手机时把答题链接粘贴到页面顶部也能看排行榜。</p>'+mine.map(function(m,i){
       return '<div class="lbrow"><div class="nm">'+esc(m.n)+' 的考验<br><small>'+new Date(m.t).toLocaleString()+'</small></div>'
         +'<button class="btn ghost" style="width:auto;padding:9px 14px" data-board="'+i+'">排行榜</button></div>';
     }).join('')+'</div>';
@@ -359,21 +380,32 @@ function getBoard(){
   if(!m)return null;
   try{var d=dec(m[1]);return d&&d.i?d:null}catch(e){return null}
 }
-function renderBoard(b){
-  app.innerHTML='<h1 style="font-size:26px">排行榜</h1>'
-    +'<p class="sub">谁最了解 '+esc(b.n||'出题人')+'？朋友答完会自动出现在这里。</p>'
+function parseBoardLink(v){
+  var m=String(v).match(/[#?&]q=([A-Za-z0-9\-_]+)/);
+  if(m){try{var d=dec(m[1]);if(d&&d.i)return{i:d.i,o:d.o||null,n:d.n||'出题人'}}catch(e){}return null}
+  m=String(v).match(/[#?&]b=([A-Za-z0-9\-_]+)/);
+  if(m){try{var d2=dec(m[1]);if(d2&&d2.i)return{i:d2.i,o:d2.o||null,n:d2.n||'出题人'}}catch(e){}}
+  return null;
+}
+var boardTimer=null;
+function renderBoard(b,backFn,backLabel){
+  if(boardTimer){clearInterval(boardTimer);boardTimer=null}
+  app.innerHTML='<h1 style="font-size:26px">🏆 排行榜 · 谁答了</h1>'
+    +'<p class="sub">谁最了解 '+esc(b.n||'出题人')+'？朋友答完会自动出现在这里，只显示名字和分数。</p>'
     +'<div class="card"><div id="blist"><p class="hint">加载中…</p></div></div>'
     +'<button class="btn" id="brefresh">刷新成绩</button>'
+    +(backFn?'<button class="btn ghost" id="bback">'+esc(backLabel||'返回')+'</button>':'')
     +'<button class="btn ghost" id="bmine">我也要出题考朋友</button>';
-  document.getElementById('bmine').onclick=function(){location.hash='';renderCreate()};
-  function load(){
-    var el=document.getElementById('blist');el.innerHTML='<p class="hint">加载中…</p>';
-    loadBoard(b.i,b.o).then(function(scores){el.innerHTML=lbHTML(scores,null)})
-    .catch(function(){el.innerHTML='<p class="hint">加载失败，检查网络后点刷新。</p>'});
+  document.getElementById('bmine').onclick=function(){if(boardTimer)clearInterval(boardTimer);location.hash='';renderCreate()};
+  if(backFn)document.getElementById('bback').onclick=function(){if(boardTimer)clearInterval(boardTimer);backFn()};
+  function load(silent){
+    var el=document.getElementById('blist');if(!el)return;if(!silent)el.innerHTML='<p class="hint">加载中…</p>';
+    loadBoard(b.i,b.o).then(function(scores){var e2=document.getElementById('blist');if(e2)e2.innerHTML=lbHTML(scores,null)})
+    .catch(function(){var e2=document.getElementById('blist');if(e2&&!silent)e2.innerHTML='<p class="hint">加载失败，检查网络后点刷新。</p>'});
   }
-  document.getElementById('brefresh').onclick=load;
+  document.getElementById('brefresh').onclick=function(){load()};
   load();
-  setInterval(function(){if(getBoard())load()},30000);
+  boardTimer=setInterval(function(){load(true)},30000);
 }
 function route(){
   var b=getBoard();if(b){renderBoard(b);return}
